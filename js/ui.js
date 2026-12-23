@@ -208,7 +208,7 @@
   let stick = null, aim = null; const over = $('over'), gl = $('gl');
   const mode = t => { const m = t === 'mouse' ? 'mouse' : 'touch'; if (!body.classList.contains(m)) { body.classList.remove('mouse', 'touch'); body.classList.add(m); } };
   /* zoom: a button that steps, a pinch, the mouse wheel, and a menu row. Remembered. */
-  const ZOOMS = [[.85, 'Far'], [1, 'Normal'], [1.3, 'Close'], [1.65, 'Closer'], [2, 'Closest']], zoomName = () => ZOOMS.reduce((a, b) => Math.abs(b[0] - View.zoom) < Math.abs(a[0] - View.zoom) ? b : a)[1];
+  const ZOOMS = [[.6, 'Farthest'], [.72, 'Farther'], [.85, 'Far'], [1, 'Normal'], [1.3, 'Close'], [1.65, 'Closer'], [2, 'Closest']], zoomName = () => ZOOMS.reduce((a, b) => Math.abs(b[0] - View.zoom) < Math.abs(a[0] - View.zoom) ? b : a)[1];
   function setZoom(z, quiet) { View.zoom = z; store.set('zoom', View.zoom); if (!quiet) { const f = $('feed').querySelector('.z'); if (f) f.remove(); feed(`<span>Zoom: ${zoomName()}</span>`); $('feed').firstChild.className = 'z'; } }
   function stepZoom() { const n = ZOOMS.find(q => q[0] > View.zoom + .04); setZoom((n || ZOOMS[0])[0]); }
   let pinch = null; const fingers = new Map(), spread = () => { const [a, b] = [...fingers.values()]; return hyp(a.x - b.x, a.y - b.y) || 1; };

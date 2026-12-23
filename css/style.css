@@ -133,3 +133,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 #allies>div.friend{border-color:#4cff6a}#allies .friend img{width:36px;height:36px}#allies .friend b{color:#4cff6a;font-size:15px}#allies .friend i.h{height:9px}#allies .friend i.h u{background:#4cff6a}#allies>div.dead{opacity:.55}
 @media(orientation:portrait) and (max-width:700px){#allies{left:8px;top:214px}#foe{top:314px}#hint{top:314px}}
 @media(max-height:480px) and (orientation:landscape){#allies{top:108px;width:140px}#nm{min-height:32px}}
+/* phone held upright: only items you own, and the two allies as small side-by-side tiles */
+@media(orientation:portrait) and (max-width:700px){#items i:empty{display:none}
+#allies{top:214px;display:flex;width:auto;gap:6px}#allies>div,#allies>div.friend{flex-direction:column;gap:2px;padding:3px;width:58px}#allies img,#allies .friend img{width:36px;height:36px}#allies span{width:100%;flex:none}#allies>div:not(.friend) b{display:none}#allies .friend b{font-size:12px;text-align:center}#allies>div.dead b{display:block;font-size:12px;text-align:center}#allies>div.dead:not(.friend) b{font-size:0}
+#foe{top:292px}#hint{top:292px}}
