@@ -18,6 +18,14 @@ srv.listen(0, async () => {
   const state = p => p.evaluate(() => { const G = SF.game; return { t: +G.t.toFixed(1), started: G.started, me: G.heroes.indexOf(G.player), humans: G.heroes.filter(h => !h.bot).map(h => [h.hero, h.team, +h.x.toFixed(1), h.cmd.t]), say: document.getElementById('say').textContent }; });
   console.log('host', JSON.stringify(await state(h))); console.log('guest', JSON.stringify(await state(g)));
   await g.screenshot({ path: require('os').tmpdir() + '/drownhold-guest.png' });
+  // finish the match, then rematch on the same link with a new hero for the friend
+  const finish = p => p.evaluate(() => { const G = SF.game; const c = G.cores[1]; G.over = { win: 0, t: G.t }; G.events.push({ e: 'over', win: 0 }); });
+  await g.bringToFront(); await finish(g); await g.waitForSelector('[data-a=next]', { timeout: 60000 }); await h.bringToFront(); await finish(h); await h.waitForSelector('[data-a=next]', { timeout: 60000 });
+  await h.click('[data-a=next]'); await h.click('#play'); // host is ready first and waits
+  await g.bringToFront(); await g.click('[data-a=next]'); await g.click('#roster button[data-h=vesper]'); await g.click('#play');
+  for (const p of [g, h]) { await p.bringToFront(); await p.waitForSelector('[data-ready]', { timeout: 60000 }); await p.click('[data-ready]'); }
+  await g.bringToFront(); await g.waitForTimeout(4000); await h.bringToFront(); await h.waitForTimeout(4000);
+  console.log('rematch host', JSON.stringify(await state(h))); console.log('rematch guest', JSON.stringify(await state(g)));
   await g.close({ runBeforeUnload: true }); await h.waitForTimeout(30000); console.log('after friend leaves', JSON.stringify(await state(h)));
   console.log('errors', errs); await b.close(); srv.close();
 });
