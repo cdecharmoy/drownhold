@@ -124,3 +124,6 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 @media(orientation:portrait) and (max-width:700px){#foe{top:214px}#hud.foeOn #hint{top:auto;bottom:220px}}
 @media(max-height:480px) and (orientation:landscape){#foe{top:58px}#hud.foeOn #hint{top:auto;bottom:74px}}
 @media(orientation:portrait) and (max-width:700px){#feed{max-width:calc(100vw - 188px)}#feed div{text-align:right}}
+
+#note{margin:0;font-weight:700;color:var(--sun);text-align:center}#roster button.taken{opacity:.25;filter:grayscale(1)}#play:disabled{opacity:.5}
+@media(max-height:480px) and (orientation:landscape){.panel:has(#note:not([hidden])) :is(#pDesc,.links #howBtn,#tryBtn){display:none}#note{font-size:14px;line-height:1.2}}

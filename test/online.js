@@ -9,7 +9,10 @@ srv.listen(0, async () => {
   const base = `http://localhost:${srv.address().port}/?local=1`;
   const open = async url => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForSelector('#load', { state: 'detached', timeout: 90000 }); return p; };
   const h = await open(base); await h.click('#friendBtn'); const url = await h.textContent('.card .tip');
-  const g = await open(url); await g.click('#play');
+  const g = await open(url); await g.waitForFunction(() => document.getElementById('play').textContent.includes('taken') || document.getElementById('play').textContent === 'Ready');
+  const look = p => p.evaluate(() => [document.getElementById('play').textContent, document.getElementById('note').textContent]);
+  console.log('friend opens link', JSON.stringify(await look(g))); await g.screenshot({ path: require('os').tmpdir() + '/drownhold-lobby.png' });
+  await g.click('#roster button[data-h=sabla]'); await g.click('#play');
   for (const p of [h, g]) await p.waitForSelector('[data-ready]', { timeout: 60000 });
   await h.click('[data-ready]'); await g.click('[data-ready]');
   await g.bringToFront(); await g.keyboard.down('ArrowRight'); await g.waitForTimeout(8000);
@@ -26,6 +29,7 @@ srv.listen(0, async () => {
   for (const p of [g, h]) { await p.bringToFront(); await p.waitForSelector('[data-ready]', { timeout: 60000 }); await p.click('[data-ready]'); }
   await g.bringToFront(); await g.waitForTimeout(4000); await h.bringToFront(); await h.waitForTimeout(4000);
   console.log('rematch host', JSON.stringify(await state(h))); console.log('rematch guest', JSON.stringify(await state(g)));
+  const heroes = await h.evaluate(() => SF.game.heroes.map(x => x.hero)); console.log('all six different', new Set(heroes).size === 6, heroes.join());
   await g.close({ runBeforeUnload: true }); await h.waitForTimeout(30000); console.log('after friend leaves', JSON.stringify(await state(h)));
   console.log('errors', errs); await b.close(); srv.close();
 });
