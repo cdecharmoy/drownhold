@@ -1,0 +1,23 @@
+// Two browser players over ?local=1. Needs playwright and three@0.128.0: node test/online.js
+const { chromium } = require(process.argv[2] || 'playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const root = require('path').join(__dirname, '..'), three = fs.readFileSync(process.env.THREE_JS || require.resolve('three/build/three.min.js'));
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html')); try { const b = fs.readFileSync(f); r.setHeader('content-type', { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(f)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); } });
+srv.listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ctx = await b.newContext({ viewport: { width: 640, height: 360 } }), errs = [];
+  await ctx.route(/cdnjs.*three/, r => r.fulfill({ body: three, contentType: 'text/javascript' })); await ctx.route(/fonts\./, r => r.abort());
+  const base = `http://localhost:${srv.address().port}/?local=1`;
+  const open = async url => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForSelector('#load', { state: 'detached', timeout: 90000 }); return p; };
+  const h = await open(base); await h.click('#friendBtn'); const url = await h.textContent('.card .tip');
+  const g = await open(url); await g.click('#play');
+  for (const p of [h, g]) await p.waitForSelector('[data-ready]', { timeout: 60000 });
+  await h.click('[data-ready]'); await g.click('[data-ready]');
+  await g.bringToFront(); await g.keyboard.down('ArrowRight'); await g.waitForTimeout(8000);
+  console.log('guest moving', await g.evaluate(() => JSON.stringify([document.getElementById('sheet').hidden, SF.game.player.cmd, SF.game.player.x, SF.game.t])));
+  await g.keyboard.up('ArrowRight'); await h.bringToFront(); await h.waitForTimeout(3000);
+  const state = p => p.evaluate(() => { const G = SF.game; return { t: +G.t.toFixed(1), started: G.started, me: G.heroes.indexOf(G.player), humans: G.heroes.filter(h => !h.bot).map(h => [h.hero, h.team, +h.x.toFixed(1), h.cmd.t]), say: document.getElementById('say').textContent }; });
+  console.log('host', JSON.stringify(await state(h))); console.log('guest', JSON.stringify(await state(g)));
+  await g.screenshot({ path: require('os').tmpdir() + '/drownhold-guest.png' });
+  await g.close({ runBeforeUnload: true }); await h.waitForTimeout(30000); console.log('after friend leaves', JSON.stringify(await state(h)));
+  console.log('errors', errs); await b.close(); srv.close();
+});

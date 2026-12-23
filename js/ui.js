@@ -1,0 +1,267 @@
+/* Screens, controls and the game loop. */
+{
+  const $ = id => document.getElementById(id), body = document.body, KEYS = ['Q', 'W', 'E', 'R'];
+  const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('spanfall-' + k)); return v === null ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('spanfall-' + k, JSON.stringify(v)); } catch { } } };
+  let hero = store.get('hero', 'bram'), diff = store.get('diff', 0), auto = store.get('auto', true), gfx = store.get('gfx', 'auto'), side = store.get('side', 0) ? 1 : 0, G = null, paused = false, acc = 0, last = 0, abSel = 0, box, sayQ = [], sayT = 0, heat = 0, seen = store.get('seen', {}), hintT = 0, endT = 0;
+  if (!HEROES[hero]) hero = 'bram'; Sound.on = store.get('sound', true);
+
+  /* ---- every change to the match goes through act(), so online both devices make it ---- */
+  let net = null, link = null, want = 'stop', stall = 0, told = false, opened = false;
+  addEventListener('pagehide', () => { if (link) link.close(); });
+  const act = (k, ...v) => { if (net) net.input(k, v); else applyInput(G, G.heroes.indexOf(G.player), k, v); };
+  const later = f => { if (!net) return f(); const c = card.firstChild; setTimeout(() => { if (G && !$('sheet').hidden && card.firstChild === c) f(); }, 300); }; // online, a press lands a moment later
+  const walking = () => (net ? want : G.player.cmd.t) === 'dir';
+
+  /* ---- pick screen ---- */
+  function levels(f, L) { // "80 / 130 / 180", with the level you have in bold
+    const re = /\d+(?:\.\d+)?/g, t = [0, 1, 2].map(f), n = t.map(x => x.match(re) || []); let k = -1; return t[0].replace(re, m => { k++; const v = n.map(q => q[k]); return v[0] === v[1] && v[1] === v[2] ? m : v.map((x, i) => i === L ? `<b class="now">${x}</b>` : x).join(' / '); }); }
+  const HOW = { dir: 'Aim a direction', point: 'Aim a spot', self: 'Around you', unit: 'Pick a hero' };
+  function abilityText(id, i, L = -1) { const A = HEROES[id].ab[i]; return `<b>${A.n}</b> <small>${HOW[A.type]}${A.range && A.type !== 'self' ? `, range ${A.range}` : ''}. Cooldown ${levels(l => '' + A.cd[l], L)}s.${A.mp ? ` Costs ${levels(l => '' + A.mp[l], L)} mana.` : ''}${i === 3 ? ` Ultimate, levels ${SPIKES.join(', ')}.` : ''}</small><br>${levels(A.d, L)}`; }
+  function guideHtml(id, p) { const D = HEROES[id], S = STORY[id]; return `<div class="ghead"><img src="${View.faces[id]}" alt=""><div><h3>${D.name}</h3><p>${D.title}. ${D.role}. ${nature(id)}.</p></div></div>${D.passive ? `<div class="gab"><i class="pas">${UI.star}</i><p><b>${D.passive.n}</b> <small>Always on.</small><br>${D.passive.d}</p></div>` : ''}${D.ab.map((A, i) => `<div class="gab"><i class="${i === 3 ? 'ult' : ''}">${ICON[id][i]}</i><p>${abilityText(id, i, p ? p.abl[i] - 1 : -1)}</p></div>`).join('')}<div class="tip"><b>How to play:</b> ${D.tip}</div>${S ? `<div class="tale"><h3>How ${D.name.split(' ')[0]} came to be</h3>${S.tale.map(t => `<p>${t}</p>`).join('')}<p><b class="w0">Fights for the Sluice because:</b> ${S.weir}</p><p><b class="w1">Fights for the Drowned because:</b> ${S.kiln}</p></div>` : ''}`; }
+  const nature = id => STORY[id].dark ? 'Dark by nature' : 'Light by nature';
+  function storySheet() { const row = d => HERO_IDS.filter(h => !!STORY[h].dark === d).map(h => `<button data-h="${h}"><img src="${View.faces[h]}" alt=""><span><b>${HEROES[h].name}</b>${STORY[h].piece}</span></button>`).join(''); sheet(head('The Fall of the Grand Sluice') + `<div class="tale">${STORY.world.map(t => `<p>${t}</p>`).join('')}</div><div class="two">${SIDES.map((s, i) => `<div class="s${i}"><h3>${s.name}</h3><small>${s.kind}</small><p>${s.want}</p></div>`).join('')}</div><h3>Light by nature</h3><div class="cast">${row(false)}</div><h3>Dark by nature</h3><div class="cast">${row(true)}</div><p class="note">Tap a hero for their story. Any hero can fight for either side, and each has a reason to.</p><details><summary>What the water kept (spoilers)</summary><div class="tale">${STORY.truth.map(t => `<p>${t}</p>`).join('')}</div></details>`, false, d => { if (d.h) guideSheet(d.h, storySheet); }); }
+  function guideSheet(id, back) { // every hero, or the six in this match
+    const ids = G ? G.heroes.map(h => h.hero) : HERO_IDS; sheet(`<div class="head"><h2>Hero guide</h2>${back ? '<button class="link" data-back="1">Back to the story</button>' : ''}<button class="x" aria-label="Close">×</button></div><div class="tabs">${ids.map((h, i) => `<button data-h="${h}" class="${h === id ? 'on' : ''} ${G ? 't' + G.heroes[i].team : ''}" aria-label="${HEROES[h].name}"><img src="${View.faces[h]}" alt=""></button>`).join('')}</div>${guideHtml(id, G && G.heroes.find(h => h.hero === id && h.team === G.player.team))}<p class="note">Bigger numbers come with each ability level. Every hero also jumps in health and damage at levels ${SPIKES.join(', ')}.</p>`, false, d => { if (d.back) back(); else if (d.h) guideSheet(d.h, back); }); card.scrollTop = 0;
+  }
+  function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); View.showHero(id); why(); }
+  const why = () => { $('why').textContent = STORY[hero][SIDES[side].id]; };
+  function setSide(s) { side = s; store.set('side', s); body.classList.toggle('dark-side', s === 1); for (const b of $('sides').querySelectorAll('button')) { b.classList.toggle('on', +b.dataset.s === s); b.setAttribute('aria-pressed', +b.dataset.s === s); } View.setSide(s); why(); }
+  function showAb(i) { $('pDesc').innerHTML = abilityText(hero, i); [...$('pAb').children].forEach((b, k) => b.classList.toggle('on', k === i)); }
+  function setDiff(d) { diff = d; store.set('diff', d); for (const b of $('diff').children) b.classList.toggle('on', +b.dataset.d === d); }
+  function stageBox() { const p = document.querySelector('.panel').getBoundingClientRect(), t = document.querySelector('#pick h1').getBoundingClientRect(); const s = $('sides').getBoundingClientRect(), y = t.bottom * .78; box = { x: 0, y, w: innerWidth > innerHeight ? p.left : innerWidth, h: Math.max(60, s.top - y) }; }
+
+  function lineUp() {
+    const pool = HERO_IDS.filter(h => h !== hero).sort(() => Math.random() - .5), melee = h => HEROES[h].range < 4, take = f => { const i = Math.max(0, pool.findIndex(f)); return pool.splice(i, 1)[0]; };
+    const mates = [take(h => melee(h) !== melee(hero)), take(() => true)], foes = [take(melee), take(h => !melee(h)), take(() => true)];
+    const us = [hero, ...mates]; return { teams: side ? [foes, us] : [us, foes], side, diff, seed: Math.random() * 1e9 | 0 };
+  }
+  function begin() { hangUp(); Sound.start(); startMatch(lineUp(), 0); }
+  function startMatch(m, slot) { // slot: which of the side's heroes is yours; 1 is the friend who joined
+    G = new Game({ teams: m.teams, player: { team: m.side, slot: 0 }, friend: link ? { team: m.side, slot: 1 } : null, diff: m.diff, seed: m.seed }); const i = m.side * 3; if (link) { G.player = G.heroes[i + slot]; net = Lockstep(G, i + slot, i + 1 - slot, d => link.send(d)); } const p = G.player; hero = p.hero; want = 'stop'; stall = 0; told = false; opened = false;
+    View.start(G); body.classList.remove('at-pick'); $('pick').hidden = true; $('hud').hidden = false; $('feed').innerHTML = ''; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350);
+  }
+
+  /* ---- playing with a friend ---- */
+  const invite = () => new URLSearchParams(location.hash.slice(1)).get('join');
+  function hangUp() { if (link) link.close(); link = null; net = null; }
+  function aloneNow(why) { // the friend is gone: a bot takes their hero and you play on
+    if (G && net && !G.over) { for (const i of G.humans) { const h = G.heroes[i]; if (h !== G.player) { h.bot = true; h.thinkT = 0; h.hold = false; } } G.captain = G.player; if (!G.started) { G.started = true; if (G.player.auto) G.levelBot(G.player); } say(why); }
+    hangUp();
+  }
+  const notice = (title, text) => sheet(head(title) + `<p>${text}</p>`, true);
+  function connect(code, host) {
+    hangUp();
+    const on = {
+      open() { if (!host) link.send({ hello: hero }); },
+      data(d) {
+        if (net) net.receive(d);
+        else if (host && d.hello && HEROES[d.hello]) { const m = lineUp(); m.teams[side][1] = d.hello; link.send({ match: m }); closeSheet(); startMatch(m, 0); }
+        else if (!host && d.match) { side = d.match.side; body.classList.toggle('dark-side', side === 1); View.setSide(side); closeSheet(); startMatch(d.match, 1); }
+      },
+      close() { if (net) aloneNow('Your friend left. A bot took over.'); else { hangUp(); notice('Connection lost', 'Close this and try again.'); } },
+      error() { hangUp(); notice('Could not connect', host ? 'The meeting server did not answer. Check your signal and try again.' : 'Your friend’s game was not found. Ask them to keep it open and send a new link. Some mobile and office networks also block direct connections, so try Wi-Fi.'); },
+    };
+    Link.open(code, host, on).then(l => { link = l; }, () => on.error());
+  }
+  function hostSheet() {
+    Sound.start(); steadyMath(); const code = Link.newCode(), url = `${location.origin}${location.pathname}${location.search}#join=${code}`; connect(code, true);
+    sheet(head('Play with a friend') + `<p>Send your friend this link. The match starts when they join, on your side, with your difficulty. Keep this page open.</p><div class="tip" style="word-break:break-all;user-select:text;-webkit-user-select:text">${url}</div><div class="list"><button class="main" data-a="send">Send the link</button></div>`, true, d => { if (d.a !== 'send') return; if (navigator.share) navigator.share({ title: 'Drownhold', url }).catch(() => { }); else navigator.clipboard.writeText(url).then(() => { card.querySelector('[data-a=send]').textContent = 'Copied'; }); });
+  }
+  function joinMatch() { Sound.start(); steadyMath(); connect(invite(), false); sheet(head('Joining') + '<p>Looking for your friend’s game.</p>', true); }
+  function go() { // planning is over: spend the first ability point and open the gates
+    planT = 0; closeSheet(); const p = G.player; if (net) { act('ready'); say('Waiting for your friend to be ready'); } else { if (auto) G.levelBot(p); acc = 0; say(SIDES[side].start); } $('hint').textContent = `${HEROES[hero].name.split(' ')[0]} fights for the ${SIDES[side].short}. ${STORY[hero][SIDES[side].id]}`; $('hint').hidden = false; hintT = 6;
+  }
+  /* ---- strategy: a minute before the match, and from the menu at any time ---- */
+  const PLAN_TIME = 60; let planT = 0;
+  const STANCE_TEXT = { std: 'No bonus and no penalty.', dmg: 'Deals 12% more damage to units, takes 10% more.', tank: 'Takes 16% less damage.' };
+  function planSheet() {
+    const p = G.player, D = p.D, P = PLANS[p.hero], cur = P[p.plan], base = Game.preview(p.hero, 'std'), now = Game.preview(p.hero, p.plan), top = card.scrollTop, pre = planT > 0;
+    const row = (n, k) => { const d = Math.round((now[k] / base[k] - 1) * 100); return `<div><span>${n}</span><b>${now[k]}</b>${p.plan === 'std' ? '' : `<em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '+' : d < 0 ? '−' : ''}${d ? Math.abs(d) + '%' : 'same'}</em>`}</div>`; };
+    const us = G.heroes.filter(h => h.team === p.team && h !== p), foe = G.heroes.filter(h => h.team !== p.team), chip = (h, t) => `<span class="t${h.team}"><img src="${View.faces[h.hero]}" alt="">${h.D.name.split(' ')[0]}<small>${t}</small></span>`;
+    sheet(`<div class="head"><h2>${pre ? 'Plan your match' : 'Strategy'}</h2>${pre ? `<b class="planT">${Math.ceil(planT)}</b>` : '<button class="x" aria-label="Close">×</button>'}</div>
+      <div class="plans" role="group" aria-label="Strategy">${PLAN_KINDS.map(k => `<button data-plan="${k}" class="${k === p.plan ? 'on' : ''}" aria-pressed="${k === p.plan}">${PLAN_NAMES[k]}</button>`).join('')}</div>
+      <div class="pros"><p><b class="up">Strong:</b> ${cur.good}</p><p><b class="down">Exposed:</b> ${cur.bad}</p><p><b>Always:</b> ${STANCE_TEXT[p.plan]}</p></div>
+      <div><h3>By level 8, with four items</h3><div class="nums">${row('Health', 'hp')}${row('Armour', 'armor')}${row('Attack damage a second', 'dps')}${row('Ability power', 'ap')}</div>${p.plan === 'std' ? '' : '<small>Compared with this hero’s default.</small>'}</div>
+      <div><h3>Items, in buying order</h3><div class="queue">${p.queue.map((id, i) => `<button data-off="${i}" aria-label="Remove ${ITEMS[id].n}">${ITEM_ICON[id]}${ITEMS[id].n}<em>×</em></button>`).join('') || `<span>${p.items.length + p.inb.length >= 6 ? 'Your bag is full. Sell something in the shop to make room.' : 'Nothing queued.'}</span>`}</div><div class="qb"><button data-shop="1">Add items</button><button data-plan="${p.plan}">Reset to this strategy</button></div></div>
+      <div><h3>Abilities to raise first</h3><div class="ords">${p.order.map((a, i) => `<button data-first="${a}"><i>${ICON[p.hero][a]}</i><span><b>${i + 1}. ${D.ab[a].n}</b>${i ? 'Tap to put first' : 'Raised first'}</span></button>`).join('')}</div><small>You learn one point in each early on. ${D.ab[3].n} is taken as soon as it unlocks.</small><div class="list"><button data-auto="1"><span>Spend points for me in this order</span><b>${auto ? 'On' : 'Off'}</b></button></div></div>
+      <div><h3>Who is playing</h3><div class="who2">${us.map(h => chip(h, `With you, ${PLAN_NAMES[h.plan].toLowerCase()}`)).join('')}${foe.map(h => chip(h, h.D.role)).join('')}</div></div>
+      <div class="ready"><button class="main" data-ready="1">${pre ? 'Ready' : 'Back to the match'}</button>${pre ? '' : '<small>Items you own and points you have spent stay as they are. The “Always” part changes next time you are at home.</small>'}</div>`, false, d => {
+      if (d.ready) { if (pre) go(); else closeSheet(); return; } if (d.shop) { shopSheet(planSheet); card.scrollTop = 0; return; }
+      if (d.plan) act('setPlan', d.plan); else if (d.off) act('unorder', +d.off); else if (d.first) act('first', +d.first); else if (d.auto) { auto = !auto; store.set('auto', auto); if (net || !pre) act('auto', auto); else p.auto = auto; }
+      later(() => { if (d.plan || d.first) store.set('plan-' + p.hero, { k: p.plan, o: p.order }); planSheet(); }); }); card.classList.add('plan'); card.scrollTop = top;
+  }
+  function toPick() { hangUp(); planT = 0; G = null; closeSheet(); $('pick').hidden = false; $('hud').hidden = true; body.classList.add('at-pick'); stageBox(); }
+
+  /* ---- match hud ---- */
+  let abEl = [];
+  function buildHud() {
+    const p = G.player; $('face').src = View.faces[p.hero]; $('abs').innerHTML = p.D.ab.map((A, i) => `<button id="a${i}" class="${i === 3 ? 'ult' : ''}" aria-label="${A.n}">${ICON[p.hero][i]}<span class="sw"></span><span class="cd"></span><span class="key">${KEYS[i]}</span><span class="pips"><i></i><i></i><i></i></span><span class="up" data-up="${i}">+</span></button>`).join(''); abEl = [0, 1, 2, 3].map(i => { const b = $('a' + i); wireAbility(b, i); return { b, cd: b.querySelector('.cd'), sw: b.querySelector('.sw'), pips: [...b.querySelectorAll('.pips i')] }; }); itemsKey = null;
+  }
+  let itemsKey = null; const set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  function hud() {
+    const p = G.player; set($('k0'), '' + G.kills[0]); set($('k1'), '' + G.kills[1]); set($('clock'), mmss(G.t)); set($('gold'), '' + Math.floor(p.gold)); set($('lvl'), '' + p.lvl);
+    const td = G.tideNext(); $('tide').firstChild.style.transform = `scaleY(${G.tide()})`; set($('tide').lastChild, `${td.low ? 'Low' : 'High'} tide ${mmss(td.t)}`);
+    $('hp').children[0].style.transform = `scaleX(${p.hp / p.mhp})`; $('hp').children[1].style.width = `${Math.min(100, p.shield / p.mhp * 100)}%`; set($('hp').children[2], `${Math.ceil(p.hp)} / ${Math.round(p.mhp)}`); $('mp').hidden = !p.D.mana; if (p.D.mana) { const b = !!G.has(p, 'brim'); $('mp').classList.toggle('brim', b); $('mp').firstChild.style.transform = `scaleX(${p.mana / p.mm})`; set($('mp').lastChild, `${Math.floor(p.mana)} / ${Math.round(p.mm)}`); } $('xp').style.strokeDasharray = `${p.lvl >= 12 ? 100 : p.xp / xpNeed(p.lvl) * 100} 100`;
+    abEl.forEach((a, i) => { const L = p.abl[i], cd = Math.max(0, p.cd[i]), c = a.b.classList; c.toggle('no', !L); c.toggle('cool', L > 0 && (cd > 0 || !!G.has(p, 'hush'))); c.toggle('dry', L > 0 && G.cost(p, i) > p.mana); c.toggle('can', !auto && G.canLevel(p, i)); set(a.cd, cd > 0 ? cd > 1 ? '' + Math.ceil(cd) : cd.toFixed(1) : ''); a.sw.style.setProperty('--p', L && cd > 0 ? (1 - cd / (p.D.ab[i].cd[L - 1] * (1 - p.cdr))) * 100 + '%' : '100%'); a.pips.forEach((q, k) => q.classList.toggle('on', k < L)); });
+    const k = p.items.join(); if (k !== itemsKey) { itemsKey = k; $('items').innerHTML = Array.from({ length: 6 }, (_, i) => `<i>${p.items[i] ? ITEM_ICON[p.items[i]] : ''}</i>`).join(''); }
+    const q = $('quick'), fly = p.inb[0], id = fly ? fly.id : p.queue[0], key = id + (fly ? 1 : 0); if (q.dataset.k !== key) { q.dataset.k = key; q.innerHTML = id ? `${ITEM_ICON[id]}<span></span>` : '<span>Queue items</span>'; } if (id) { const c = G.price(p, id); set(q.lastChild, fly ? `Arriving ${Math.max(1, Math.ceil(fly.t))}s` : G.full(p, id) ? 'Bag full, sell one' : `${Math.min(c, Math.floor(p.gold))} / ${c}`); q.style.setProperty('--p', fly ? '100%' : Math.min(100, p.gold / c * 100) + '%'); } else q.style.setProperty('--p', '0%');
+    $('rec').classList.toggle('on', p.recall > 0); $('dead').hidden = !p.dead || !!G.over; $('hud').classList.toggle('out', p.dead && !G.over); if (p.dead) set($('dead').lastChild, `Back in ${Math.max(0, Math.ceil(p.respawn))}`); $('atk').classList.toggle('on', !!p.hold); set($('ward').children[1], '' + p.wards); $('ward').classList.toggle('no', p.wards < 1); $('ward').lastChild.style.transform = `scaleX(${p.wards >= WARD.max ? 0 : 1 - p.wardT / WARD.every})`; foeCard();
+  }
+  /* enemy card: what you can tell by looking. Only while that hero is in your sight; never gold, cooldowns or strategy. */
+  let foeKey = null;
+  function foeCard() {
+    const p = G.player, on = p.cmd.t === 'attack' ? p.cmd.on : null, e = [p.focus, on].find(e => e && e.kind === 'hero' && e.team !== p.team), show = !!e && !e.dead && !!e.vis[p.team] && !G.over;
+    $('foe').hidden = !show; $('hud').classList.toggle('foeOn', show); if (!show) return;
+    $('fImg').src !== View.faces[e.hero] && ($('fImg').src = View.faces[e.hero]); set($('fName'), `${e.D.name}, level ${e.lvl}`);
+    $('fHp').firstChild.style.transform = `scaleX(${e.hp / e.mhp})`; set($('fHp').lastChild, `${Math.ceil(e.hp)} / ${Math.round(e.mhp)}`); $('fMp').firstChild.style.transform = `scaleX(${e.mana / e.mm})`; set($('fMp').lastChild, `${Math.floor(e.mana)} / ${Math.round(e.mm)} mana`);
+    const k = e.id + ':' + e.items.join(); if (k !== foeKey) { foeKey = k; $('fItems').innerHTML = Array.from({ length: 6 }, (_, i) => `<i ${e.items[i] ? `data-n="${ITEMS[e.items[i]].n}" aria-label="${ITEMS[e.items[i]].n}"` : ''}>${e.items[i] ? ITEM_ICON[e.items[i]] : ''}</i>`).join(''); }
+  }
+  function say(t) { sayQ.push(t); if (sayQ.length > 2) sayQ.shift(); }
+  function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); while ($('feed').children.length > 3) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6000); }
+  const nm = id => { const h = G.heroes.find(h => h.id === id); return h ? `<b class="t${h.team}">${h === G.player ? 'You' : h.D.name}</b>` : 'The guard'; };
+  function events() {
+    const p = G.player, near = v => v.x === undefined || hyp(v.x - p.x, v.z - p.z) < 20 && View.shown(v.x, v.z);
+    for (const v of G.events) {
+      View.event(v); switch (v.e) {
+        case 'hit': if (v.id === p.id) { heat = Math.min(1, heat + .1); if (v.k !== 'dot') Sound.play('hurt'); } else if (v.by === p.id) { heat = Math.min(1, heat + .03); Sound.play(v.k === 'atk' && p.range > 3.5 ? 'shot' : 'hit'); } break;
+        case 'cast': if (near(v)) Sound.play(v.i === 3 ? 'big' : 'cast'); break; case 'boom': case 'triHit': case 'beam': if (near(v)) Sound.play('boom'); break; case 'ring': if (near(v)) Sound.play('bell'); break;
+        case 'gold': if (v.id === p.id) Sound.play('gold'); break; case 'level': if (v.id === p.id) { Sound.play('level'); } break; case 'spike': if (v.id === p.id) { Sound.play('big'); say(v.v === 5 ? 'Power spike: ultimate unlocked' : 'Power spike: ultimate stronger'); } else { const h = G.heroes.find(h => h.id === v.id); if (h.team !== p.team && h.vis[p.team]) feed(`${nm(v.id)} reached level ${v.v}`); } break; case 'buy': if (v.id === p.id) { Sound.play('buy'); feed(`${ITEMS[v.item].n} delivered`); } break;
+        case 'kill': { feed(`${nm(v.by)} took down ${nm(v.id)}`); if (v.by === p.id) { Sound.play('kill'); say(v.first ? 'First takedown' : v.streak > 2 ? `${v.streak} in a row` : 'Takedown'); } else if (v.id === p.id) { Sound.play('death'); act('hold', false); } break; }
+        case 'say': { const mine = v.team === p.team; if (v.k === 'tower') { Sound.play('tower'); say(mine ? 'Enemy tower down' : 'We lost a tower'); } else if (v.k === 'low') { Sound.play('horn'); say('Low tide. The Lampback is ashore.'); } else if (v.k === 'high') { Sound.play('horn'); say('The tide is back in'); } else if (v.k === 'boss') say(mine ? 'The Lampback fell. Your side hits harder.' : `${SIDES[v.team].name} took the Lampback`); break; }
+        case 'ward': if (v.id === p.id) Sound.play('buy'); break; case 'unward': if (v.id === p.id) { Sound.play('gold'); feed('You broke an enemy ward'); } else if (v.by === p.id) feed('Your ward was broken'); break;
+        case 'over': endT = 2.6; Sound.play('tower'); setTimeout(() => Sound.play(v.win === p.team ? 'win' : 'lose'), 900); break;
+      }
+    } G.events.length = 0;
+  }
+
+  /* ---- first-match tips ---- */
+  const TIPS = [
+    ['move', () => G.t > 1.5, () => body.classList.contains('touch') ? 'Drag anywhere on the left to walk. Head up or down the causeway with your wrights.' : 'Right-click to walk or attack. Follow your wrights along a causeway.'],
+    ['hit', () => G.ents.some(e => e.kind === 'creep' && e.team === 1 - G.player.team && !e.dead && dist(e, G.player) < 14), () => body.classList.contains('touch') ? 'Hold the big button to attack. Landing the final hit on a wright pays full gold.' : 'Right-click an enemy, or hold Space. Landing the final hit on a wright pays full gold.'],
+    ['cast', () => G.heroes.some(e => e.team !== G.player.team && !e.dead && e.vis[G.player.team] && dist(e, G.player) < 13), () => body.classList.contains('touch') ? 'Tap an ability to aim automatically, or drag out from it to aim yourself.' : 'Q, W, E and R cast toward your pointer.'],
+    ['foe', () => G.t > 20 && G.heroes.some(e => e.team !== G.player.team && !e.dead && e.vis[G.player.team] && dist(e, G.player) < 11), () => body.classList.contains('touch') ? 'Tap an enemy hero to see their level, health, mana and items.' : 'Right-click an enemy hero to see their level, health, mana and items.'],
+    ['tower', () => G.towers.some(t => t.team !== G.player.team && !t.dead && dist(t, G.player) < 15), () => 'Let your wrights reach a tower first. It shoots them before it shoots you.'],
+    ['ward', () => G.t > 26 && G.player.wards > 0 && Math.abs(G.player.x) < 34 && !G.player.inBase, () => `Grey ground is out of sight, and enemies there are hidden. ${body.classList.contains('touch') ? 'Tap the lantern to leave a ward, or drag it to pick the spot.' : 'Press F to leave a ward at the pointer.'}`],
+    ['read', () => G.t > 50, () => body.classList.contains('touch') ? 'Hold a finger still on any ability to read what it does. Tap your portrait for the full guide.' : 'Point at an ability to read it. Press G for the full guide.'],
+    ['wild', () => G.player.lvl >= 2 && G.camps.some(c => c.alive && hyp(c.x - G.player.x, c.z - G.player.z) < 16), () => 'Wild creatures live in the forest clearings. Beat them for extra gold and experience. They return after a minute.'],
+    ['hurt', () => G.player.hp < G.player.mhp * .4 && !G.player.dead, () => `Low on health? Walk clear and ${body.classList.contains('touch') ? 'tap the house' : 'press B'} to go home and heal.`],
+  ]; const HINT_FOR = 7;
+  function tips(dt) { if (hintT > 0) { if ((hintT -= dt) <= 0) { $('hint').hidden = true; hintT = -1.5; } return; } if (hintT < 0) { hintT = Math.min(0, hintT + dt); return; } const t = TIPS.find(t => !seen[t[0]] && t[1]()); if (t) { seen[t[0]] = 1; store.set('seen', seen); $('hint').textContent = t[2](); $('hint').hidden = false; hintT = HINT_FOR; } }
+
+  /* ---- loop ---- */
+  function loop(now) {
+    requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) { View.drawStage(dt, box); return; }
+    if (planT > 0) { planT -= dt; if (planT <= 0) go(); else for (const e of card.querySelectorAll('.planT')) { set(e, '' + Math.ceil(planT)); e.classList.toggle('soon', planT < 10); } }
+    if (net) { // online the match never pauses
+      acc = Math.min(.2, acc + dt * (G.over ? .5 : 1)); let ran = 0; while (acc >= DT && net.step()) { acc -= DT; ran++; } events(); if (G.started && !opened) { opened = true; say(SIDES[side].start); } stall = ran || acc < DT ? 0 : stall + dt; if (stall > 1.5 && !told) { told = true; say('Waiting for your friend'); } else if (!stall) told = false;
+      if (stall > 25) aloneNow('Lost your friend. A bot took over.'); else if (net.desync) aloneNow('The two games fell out of step. Playing on alone.'); }
+    if (!paused) { if (!net) { acc += dt * (G.over ? .5 : 1); while (acc >= DT) { G.tick(); acc -= DT; } events(); } keysMove(); aiming(); if (endT > 0 && (endT -= dt) <= 0) endSheet(); tips(dt); heat = Math.max(0, heat - dt * .12); }
+    View.frame(paused && !net ? 0 : dt, paused && !net ? 1 : Math.min(1, acc / DT)); hud(); Sound.music(paused ? 0 : heat); if (sayT > 0) { if ((sayT -= dt) <= .4) $('say').classList.remove('on'); } else if (sayQ.length) { $('say').textContent = sayQ.shift(); $('say').classList.add('on'); sayT = 2.6; }
+  }
+
+  /* ---- commands ---- */
+  const cmd = c => { const p = G && G.player; if (!p || p.dead) return; want = c.t; act('cmd', c.t === 'attack' ? { t: 'attack', on: c.on.id } : c); };
+  function recall() { if (!G.player.dead && !G.over) { want = 'stop'; act('recall'); } }
+  function noMana(i) { const p = G.player; if (p.abl[i] && p.cd[i] <= 0 && G.cost(p, i) > p.mana && !$('feed').querySelector('.m')) { feed('<span>Not enough mana</span>'); $('feed').firstChild.className = 'm'; } }
+  function cast(i, x, z) { const p = G.player; if (!net) { if (!G.cast(p, i, x, z)) { Sound.play('no'); noMana(i); } } else if (G.ready(p, i)) act('cast', i, x, z); else { Sound.play('no'); noMana(i); } }
+
+  /* ---- touch: stick, aiming, attack ---- */
+  let stick = null, aim = null; const over = $('over'), gl = $('gl');
+  const mode = t => { const m = t === 'mouse' ? 'mouse' : 'touch'; if (!body.classList.contains(m)) { body.classList.remove('mouse', 'touch'); body.classList.add(m); } };
+  /* zoom: a button that steps, a pinch, the mouse wheel, and a menu row. Remembered. */
+  const ZOOMS = [[.85, 'Far'], [1, 'Normal'], [1.3, 'Close'], [1.65, 'Closer'], [2, 'Closest']], zoomName = () => ZOOMS.reduce((a, b) => Math.abs(b[0] - View.zoom) < Math.abs(a[0] - View.zoom) ? b : a)[1];
+  function setZoom(z, quiet) { View.zoom = z; store.set('zoom', View.zoom); if (!quiet) { const f = $('feed').querySelector('.z'); if (f) f.remove(); feed(`<span>Zoom: ${zoomName()}</span>`); $('feed').firstChild.className = 'z'; } }
+  function stepZoom() { const n = ZOOMS.find(q => q[0] > View.zoom + .04); setZoom((n || ZOOMS[0])[0]); }
+  let pinch = null; const fingers = new Map(), spread = () => { const [a, b] = [...fingers.values()]; return hyp(a.x - b.x, a.y - b.y) || 1; };
+  function pinchStart(e) { // two fingers landing together zoom; a finger already walking keeps walking
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp }); if (fingers.size !== 2 || pinch) return !!pinch; const [a, b] = [...fingers.values()]; if (b.t - a.t > 260) return false;
+    pinch = { d: spread(), z: View.zoom }; if (stick) { stick = null; $('stick').hidden = true; if (walking()) cmd({ t: 'stop' }); } return true; }
+  addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (!f) return; f.x = e.clientX; f.y = e.clientY; if (pinch && fingers.size === 2) View.zoom = pinch.z * spread() / pinch.d; });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (fingers.delete(e.pointerId) && pinch && !fingers.size) { pinch = null; setZoom(View.zoom); } });
+  gl.addEventListener('wheel', e => { e.preventDefault(); if (G && !paused) setZoom(View.zoom * Math.exp(-e.deltaY * .0012), true); }, { passive: false });
+  let holdT = 0; function showTip(i) { const p = G.player; $('tip').innerHTML = abilityText(p.hero, i, p.abl[i] - 1) + (p.abl[i] ? '' : `<br><small>${i === 3 ? 'Unlocks at level 5.' : 'Not learned yet.'}</small>`); $('tip').hidden = false; }
+  function wireAbility(b, i) {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); mode(e.pointerType); if (paused || !G) return; if (e.target.dataset.up !== undefined) { act('level', i); return; } if (!G.ready(G.player, i)) { Sound.play('no'); noMana(i); return; } try { b.setPointerCapture(e.pointerId); } catch { } aim = { i, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false }; });
+    b.addEventListener('pointerdown', e => { if (e.target.dataset.up !== undefined || !G || paused) return; clearTimeout(holdT); holdT = setTimeout(() => { if (aim && aim.i === i) { if (aim.far) return; aim.read = true; } showTip(i); }, 380); }); b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && G && !paused) showTip(i); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, e => { if (t === 'pointerleave' && e.pointerType !== 'mouse') return; clearTimeout(holdT); $('tip').hidden = true; });
+    b.addEventListener('pointermove', e => { if (!aim || aim.id !== e.pointerId) return; aim.dx = e.clientX - aim.x0; aim.dy = e.clientY - aim.y0; if (hyp(aim.dx, aim.dy) > 16 && !aim.far) { aim.far = true; aim.read = false; clearTimeout(holdT); $('tip').hidden = true; } if (aim.far) { $('cancel').hidden = false; const c = $('cancel').getBoundingClientRect(); aim.off = e.clientX > c.left - 12 && e.clientY < c.bottom + 12 && e.clientY > c.top - 12; $('cancel').classList.toggle('on', aim.off); } });
+    const done = e => { if (!aim || aim.id !== e.pointerId) return; const a = aim; aim = null; View.aim(null); $('cancel').hidden = true; if (e.type === 'pointercancel' || a.off || a.read || !G || paused) return; if (a.far && G.player.D.ab[i].type !== 'self') { const t = aimPoint(a); cast(i, t.x, t.z); } else cast(i); }; b.addEventListener('pointerup', done); b.addEventListener('pointercancel', done);
+  }
+  function aimPoint(a) { const p = G.player, A = p.D.ab[a.i], k = (A.range || 1) / Math.min(84, 40 + (A.range || 0) * 3); let x = a.dx * k, z = a.dy * k * 1.15; const d = hyp(x, z), m = A.range || 1; if (d > m) { x *= m / d; z *= m / d; } return { x: p.x + x, z: p.z + z }; }
+  /* wards: tap to place one at your feet, or drag to choose the spot */
+  let wa = null; const wardBtn = $('ward'), wardAt = () => { const p = G.player, k = WARD.reach / 60; let x = wa.dx * k, z = wa.dy * k * 1.15; const d = hyp(x, z); if (d > WARD.reach) { x *= WARD.reach / d; z *= WARD.reach / d; } return { x: p.x + x, z: p.z + z }; };
+  function placeWard(x, z) { if (G.player.wards < 1) Sound.play('no'); else act('ward', x, z); }
+  wardBtn.addEventListener('pointerdown', e => { e.preventDefault(); mode(e.pointerType); if (!G || paused || G.player.dead) return; if (G.player.wards < 1) { Sound.play('no'); return; } try { wardBtn.setPointerCapture(e.pointerId); } catch { } wa = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, far: false }; });
+  wardBtn.addEventListener('pointermove', e => { if (!wa || wa.id !== e.pointerId) return; wa.dx = e.clientX - wa.x0; wa.dy = e.clientY - wa.y0; if (hyp(wa.dx, wa.dy) > 14) wa.far = true; if (wa.far) { $('cancel').hidden = false; const c = $('cancel').getBoundingClientRect(); wa.off = e.clientX > c.left - 12 && e.clientY < c.bottom + 12 && e.clientY > c.top - 12; $('cancel').classList.toggle('on', wa.off); } });
+  for (const t of ['pointerup', 'pointercancel']) wardBtn.addEventListener(t, e => { if (!wa || wa.id !== e.pointerId) return; const a = wa, w = a.far ? wardAt() : G && G.player; wa = null; View.wardAim(null); $('cancel').hidden = true; if (t === 'pointerup' && !a.off && G && !paused && !G.player.dead) placeWard(w.x, w.z); });
+  let hoverKey = -1; const mouse = { x: 0, y: 0, down: false };
+  function aiming() { const p = G.player; if (wa && wa.far && !p.dead) View.wardAim(p, wardAt()); else if (aim && !p.dead) { const t = aim.far ? aimPoint(aim) : null; View.aim(p, aim.i, t ? G.aim(p, aim.i, t.x, t.z) : G.aim(p, aim.i, p.x + Math.cos(p.face) * 4, p.z + Math.sin(p.face) * 4)); } else if (hoverKey >= 0 && !p.dead) { const w = View.groundAt(mouse.x, mouse.y); View.aim(p, hoverKey, G.aim(p, hoverKey, w.x, w.z)); } else View.aim(null); if (mouse.down) { const w = View.groundAt(mouse.x, mouse.y); if (p.cmd.t !== 'attack') cmd({ t: 'move', x: w.x, z: w.z }); } }
+
+  gl.addEventListener('pointerdown', e => {
+    e.preventDefault(); mode(e.pointerType); Sound.start(); if (!G || paused) return;
+    if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; const u = View.pickUnit(e.clientX, e.clientY, G.player.team); if (u) cmd({ t: 'attack', on: u }); else { const w = View.groundAt(e.clientX, e.clientY); cmd({ t: 'move', x: w.x, z: w.z }); mouse.down = true; } return; }
+    if (pinchStart(e)) return;
+    const u = e.clientX > innerWidth * .3 && View.pickUnit(e.clientX, e.clientY, G.player.team); if (u && !stick) { act('focus', G.player.focus === u ? null : u.id); if (e.clientX > innerWidth * .5) return; }
+    if (!stick && e.clientX < innerWidth * .55) { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; const s = $('stick'); s.style.left = stick.x + 'px'; s.style.top = stick.y + 'px'; s.firstChild.style.transform = ''; s.hidden = false; try { gl.setPointerCapture(e.pointerId); } catch { } }
+  });
+  gl.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; } if (!stick || stick.id !== e.pointerId) return; let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = hyp(dx, dy); if (d > 48) { dx *= 48 / d; dy *= 48 / d; } $('stick').firstChild.style.transform = `translate(${dx}px,${dy}px)`; if (d > 9) cmd({ t: 'dir', dx: dx / Math.min(d, 48), dz: dy / Math.min(d, 48) }); else if (G) cmd({ t: 'stop' }); });
+  const lift = e => { if (e.pointerType === 'mouse') mouse.down = false; if (stick && stick.id === e.pointerId) { stick = null; $('stick').hidden = true; if (G && walking()) cmd({ t: 'stop' }); } }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+  $('fX').onclick = () => act('unfocus');
+  $('fItems').onclick = e => { const i = e.target.closest('[data-n]'); if (i) feed(`<span>${i.dataset.n}</span>`); };
+  const atk = $('atk'); atk.addEventListener('pointerdown', e => { e.preventDefault(); mode(e.pointerType); if (G) act('hold', true); try { atk.setPointerCapture(e.pointerId); } catch { } }); for (const t of ['pointerup', 'pointercancel']) atk.addEventListener(t, () => { if (G) act('hold', false); });
+  const mini = $('mini'), peek = e => { const r = mini.getBoundingClientRect(); View.peek = View.miniToWorld((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }; let pk = false; mini.addEventListener('pointerdown', e => { e.preventDefault(); if (!G || G.over) return; pk = true; try { mini.setPointerCapture(e.pointerId); } catch { } peek(e); }); mini.addEventListener('pointermove', e => { if (pk) peek(e); }); for (const t of ['pointerup', 'pointercancel']) mini.addEventListener(t, () => { if (pk) { pk = false; if (!G || !G.over) View.peek = null; } });
+
+  /* ---- keyboard ---- */
+  const held = new Set(), ARROW = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }; let arrows = false;
+  function keysMove() { let x = 0, z = 0; for (const k of held) if (ARROW[k]) { x += ARROW[k][0]; z += ARROW[k][1]; } if (x || z) { const d = hyp(x, z); cmd({ t: 'dir', dx: x / d, dz: z / d }); arrows = true; } else if (arrows) { arrows = false; if (walking()) cmd({ t: 'stop' }); } }
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G) return; if (k === 'escape') { e.preventDefault(); if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
+    if (k === ' ' || ARROW[k]) e.preventDefault(); if (e.repeat) return; held.add(k); const i = 'qwer'.indexOf(k); if (i >= 0) { mode('mouse'); if (!auto && e.shiftKey) { act('level', i); return; } hoverKey = i; } else if (k === ' ') act('hold', true); else if (k === 'f') { const w = View.groundAt(mouse.x, mouse.y); placeWard(w.x, w.z); } else if (k === 'b') recall(); else if (k === 's') cmd({ t: 'stop' }); else if (k === 'g') guideSheet(G.player.hero);
+  });
+  addEventListener('keyup', e => { const k = e.key.toLowerCase(); held.delete(k); if (!G) return; const i = 'qwer'.indexOf(k); if (i >= 0 && hoverKey === i) { hoverKey = -1; if (!paused) { const w = View.groundAt(mouse.x, mouse.y); cast(i, w.x, w.z); } } if (k === ' ') act('hold', false); });
+  addEventListener('blur', () => { held.clear(); mouse.down = false; hoverKey = -1; });
+  addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest('.panel,.card')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Sound.pause(); if (G && !G.over && $('sheet').hidden) menuSheet(); } else Sound.resume(); });
+
+  /* ---- sheets ---- */
+  const card = document.querySelector('.card'); let sheetClick = null;
+  function sheet(html, slim, on) { paused = true; if (G && G.player.hold) act('hold', false); aim = wa = null; View.wardAim(null); hoverKey = -1; $('cancel').hidden = true; clearTimeout(holdT); $('tip').hidden = true; card.className = 'card' + (slim ? ' slim' : ''); card.innerHTML = html; sheetClick = on; $('sheet').hidden = false; }
+  function closeSheet() { if (planT > 0 && G) { planSheet(); return; } $('sheet').hidden = true; paused = false; held.clear(); }
+  card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('x')) closeSheet(); else if (sheetClick) sheetClick(b.dataset); }); $('sheet').addEventListener('pointerdown', e => { if (e.target === $('sheet') && !(G && G.over)) { e.preventDefault(); closeSheet(); } });
+  const head = t => `<div class="head"><h2>${t}</h2><button class="x" aria-label="Close">×</button></div>`;
+  const STAT = { ad: 'attack', ap: 'ability power', hp: 'health', armor: 'armour', as: '% attack speed', ms: 'speed', cdr: '% shorter cooldowns', ls: '% lifesteal', regen: 'health regen' };
+  function shopSheet(back) {
+    if (typeof back !== 'function') back = null; const p = G.player, top = card.scrollTop; sheet((back ? `<div class="head"><h2>Shop</h2>${planT > 0 ? `<b class="planT">${Math.ceil(planT)}</b>` : ''}<button class="main" data-done="1">Done</button></div>` : head(`Shop: ${Math.floor(p.gold)} gold`)) + `<div class="qbox"><div class="qh"><b>Your queue</b><span>Bought in this order and flown to you as soon as you can afford each one.</span></div><div class="queue">${p.inb.map(o => `<span class="fly">${ITEM_ICON[o.id]}On its way</span>`).join('')}${p.queue.map((id, i) => `<button data-off="${i}" aria-label="Remove ${ITEMS[id].n}">${ITEM_ICON[id]}${ITEMS[id].n}<em>×</em></button>`).join('') || (p.inb.length ? '' : '<span>Empty. Tap items below to add them.</span>')}</div><div class="qb"><button data-rec="1">Use my strategy</button><button data-clear="1">Clear queue</button></div></div>
+      <div class="shop">${Object.entries(ITEMS).map(([id, t]) => { const st = Object.keys(STAT).filter(k => t[k]).map(k => STAT[k][0] === '%' ? `+${Math.round(t[k] * 100)}${STAT[k]}` : `+${t[k]} ${STAT[k]}`).join(', '), n = p.queue.filter(q => q === id).length; return `<button data-buy="${id}" class="${n ? 'rec' : ''}">${ITEM_ICON[id]}<b>${t.n}</b><span class="c">${t.cost} gold${t.from ? `, builds from ${ITEMS[t.from].n}` : ''}${n ? `. In queue${n > 1 ? ` ×${n}` : ''}` : ''}</span><span>${st}. ${t.d}</span></button>`; }).join('')}</div><div class="own">${p.items.length ? '<span>Tap to sell:</span>' : ''}${p.items.map((id, i) => `<button data-sell="${i}">${ITEM_ICON[id]}${ITEMS[id].n}, ${Math.round(ITEMS[id].cost * .6)}</button>`).join('')}</div>`, false, d => { if (d.done) { back(); return; } if (d.buy) { if (p.queue.length >= 12 || !G.order({ ...p, queue: [...p.queue] }, d.buy)) { Sound.play('no'); return; } act('order', d.buy); Sound.play('gold'); } else if (d.off) act('unorder', +d.off); else if (d.rec) act('rebuild'); else if (d.clear) act('clear'); else if (d.sell) act('sell', +d.sell); later(() => shopSheet(back)); }); if (back) card.classList.add('plan'); card.scrollTop = top;
+  }
+  function menuSheet() {
+    const p = G.player; sheet(head(net ? 'Menu' : 'Paused') + `<div class="list"><button class="main" data-a="go">Resume</button><button data-a="plan"><span>Strategy</span><b>${PLAN_NAMES[p.plan]}</b></button><button data-a="guide">Hero guide</button><button data-a="story">The story</button><button data-a="how">How to play</button><button data-a="sound"><span>Sound</span><b>${Sound.on ? 'On' : 'Off'}</b></button><button data-a="auto"><span>Learn abilities automatically</span><b>${auto ? 'On' : 'Off'}</b></button><button data-a="zoom"><span>Zoom</span><b>${zoomName()}</b></button><button data-a="gfx"><span>Graphics</span><b>${{ auto: 'Automatic', high: 'High', low: 'Low' }[gfx]}</b></button><button data-a="quit">Leave match</button></div>`, true, d => {
+      if (d.a === 'go') closeSheet(); else if (d.a === 'plan') { planSheet(); card.scrollTop = 0; } else if (d.a === 'guide') guideSheet(p.hero); else if (d.a === 'story') storySheet(); else if (d.a === 'how') howSheet(menuSheet); else if (d.a === 'quit') toPick(); else { if (d.a === 'sound') { Sound.start(); Sound.on = !Sound.on; store.set('sound', Sound.on); } if (d.a === 'auto') { auto = !auto; act('auto', auto); store.set('auto', auto); } if (d.a === 'zoom') stepZoom(); if (d.a === 'gfx') { gfx = { auto: 'high', high: 'low', low: 'auto' }[gfx]; store.set('gfx', gfx); View.setQuality(gfx); } const t = card.scrollTop; menuSheet(); card.scrollTop = t; } });
+  }
+  function howSheet(back) {
+    sheet(`<h2>How to play</h2><div class="how"><div><b>Sides.</b> The Sluice defends the sea-wall from the west. The Drowned attack from the east. Any hero can fight for either, and both sides are equally strong.</div><div><b>Goal.</b> Break the enemy core. On either causeway, take the outer tower, then the inner one, and the core opens up.</div><div><b>Wrights.</b> Both sides send a wave every 26 seconds. Fight beside yours. The final hit on an enemy pays full gold, and standing near pays part of it.</div><div><b>Forest.</b> The woods between the causeways hide 12 clearings of wild creatures, marked with yellow triangles on the map. They pay well and come back a minute after you clear them. Trees block sight, so you can ambush from them.</div><div><b>Items.</b> Queue what you want in the shop. Each item is bought when you have the gold and flown to you, wherever you are. Your strategy fills the queue for you.</div><div><b>Strategy.</b> You get a minute before each match to choose Default, Damage or Tank, and to adjust the items and ability order. You can change it later from the menu.</div><div><b>Levels.</b> Levels 5, 8 and 11 are power spikes: your ultimate unlocks or grows, and your health and damage jump. Pick fights just after yours.</div><div><b>Tide.</b> The middle is slow to wade at high tide. When it drains, it is the shortcut, and the Lampback comes ashore. Beat it and your side hits harder for 75 seconds.</div><div><b>Sight.</b> You see what your heroes, wrights, towers and wards can see. Ground out of sight turns grey, and enemies there are hidden on the map too.</div><div><b>Enemy heroes.</b> Tap one to see their level, health, mana and items. You only get this while your side can see them, and never their gold, cooldowns or strategy.</div><div><b>Mana.</b> Every ability costs mana. It flows back on its own, fast at home. Last hits, takedowns and levelling up return some too.</div><div><b>Wards.</b> A ward is a free lantern that sees over trees for two minutes. You hold up to two and get another every 50 seconds. Walk into an enemy ward to break it for gold.</div><div><b>Reeds.</b> Heroes standing in tall reeds are hidden until someone walks in.</div><div><b>Touch.</b> Drag on the left to walk. Hold the big button to attack. Tap an ability to aim automatically, drag from it to aim, or hold still on it to read what it does. Tap an enemy to focus it. Hold the map to look around. Tap the magnifier, or pinch, to zoom.</div><div><b>Mouse and keys.</b> Click to walk or attack, Q W E R to cast at the pointer, Space to attack, B to go home, F to place a ward, P for the shop, G for the hero guide, arrow keys also walk. The wheel zooms.</div></div><div class="list"><button class="main" data-a="ok">Got it</button></div>`, false, () => back ? back() : closeSheet());
+  }
+  function endSheet() {
+    const p = G.player, win = G.over.win === p.team, rec = store.get('rec', { w: 0, l: 0 }); rec[win ? 'w' : 'l']++; store.set('rec', rec);
+    const Z = SIDES[p.team]; sheet(`<h2>${win ? Z.win : Z.lose}</h2><p class="epi">${Z.epi[win ? 0 : 1]}</p><p>${win ? 'You won for' : 'You lost for'} the ${Z.short} in ${mmss(G.over.t)}. Your record is ${rec.w} won, ${rec.l} lost.</p><table><thead><tr><th>Hero</th><th>Level</th><th>K / D / A</th><th>Last hits</th><th>Damage</th></tr></thead><tbody>${G.heroes.map(h => `<tr class="t${h.team}${h === p ? ' you' : ''}"><td><img src="${View.faces[h.hero]}" alt="">${h === p ? 'You' : h.D.name}</td><td>${h.lvl}</td><td>${h.k} / ${h.d} / ${h.a}</td><td>${h.cs}</td><td>${Math.round(h.dealt / 100) / 10}k</td></tr>`).join('')}</tbody></table><div class="list"><button class="main" data-a="again">Play again</button><button data-a="pick">Change hero or side</button></div>`, false, d => { closeSheet(); if (d.a === 'again') { hangUp(); begin(); } else toPick(); });
+  }
+
+  /* ---- boot ---- */
+  /* Preview a .glb from this device: stays on this device, gone when the page closes */
+  const picker = document.createElement('input'); picker.type = 'file'; let tried = null;
+  function trySheet() { sheet(head('Try a hero model') + `<p>See a .glb file as ${HEROES[hero].name}, here and in a match. It stays on this device and is gone when you close the page.</p>${tried ? `<div class="tip">${tried}</div>` : ''}<div class="list"><button class="main" data-a="file">Choose a .glb file</button>${Models.has(hero) ? '<button data-a="turn">Turn it to face forward</button><button data-a="off">Back to the built-in hero</button>' : ''}</div>`, true, d => { if (d.a === 'file') { picker.value = ''; picker.click(); } else if (d.a === 'turn') { turned = (turned + 90) % 360; tryIt(); } else if (d.a === 'off') { Models.drop(hero); tried = null; refit(); trySheet(); } }); }
+  let buf = null, turned = 0; const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  function refit() { View.face(hero); for (const b of $('roster').children) if (b.dataset.h === hero) b.firstChild.src = View.faces[hero]; stageBox(); View.showHero(hero); }
+  async function tryIt() { try { const r = await Models.load(hero, buf, { turn: turned }); tried = `<b>It works.</b> ${r.mb.toFixed(1)} MB, ${r.tris.toLocaleString('en')} triangles. ${r.clips.length ? `Animations found: ${r.clips.join(', ')}.` : 'No animations, so the whole figure will bob and lean.'}${r.mb > 5 || r.tris > 30000 ? ' That is heavy for a phone. Ask your tool for a smaller version.' : ''} Close this to look at it.`; refit(); } catch (e) { tried = `<b>That file did not load.</b> ${esc(e.message || e)}.`; } trySheet(); }
+  picker.addEventListener('change', async () => { const f = picker.files[0]; if (!f) return; tried = 'Reading the file…'; trySheet(); buf = await f.arrayBuffer(); turned = 0; tryIt(); });
+
+  async function boot() {
+    await Models.boot(); try { View.init(gl, over, mini); } catch (err) { console.error(err); $('load').lastChild.textContent = 'This browser could not start 3D graphics.'; return; }
+    if (matchMedia('(pointer:fine)').matches && !matchMedia('(pointer:coarse)').matches) mode('mouse'); View.setQuality(gfx);
+    View.zoom = store.get('zoom', 1); $('menuBtn').innerHTML = UI.menu; $('zoomBtn').innerHTML = UI.zoom; $('shopBtn').firstChild.innerHTML = UI.bag; atk.innerHTML = UI.hit; $('rec').innerHTML = UI.home; wardBtn.firstChild.innerHTML = UI.ward; $('roster').innerHTML = HERO_IDS.map(id => `<button data-h="${id}" aria-label="${HEROES[id].name}"><img src="${View.faces[id]}" alt=""></button>`).join('');
+    $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(b.dataset.h); }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
+    $('play').onclick = invite() ? joinMatch : begin; $('friendBtn').onclick = hostSheet; $('friendBtn').hidden = !Link.available || !!invite(); if (invite()) { $('play').textContent = 'Join your friend'; $('diff').hidden = true; $('sides').hidden = true; } $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(+b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = menuSheet; $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
+    setSide(side); pick(hero); setDiff(diff); stageBox(); $('load').remove(); requestAnimationFrame(loop);
+  }
+  window.SF = { get game() { return G; }, View, begin, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
+  requestAnimationFrame(() => setTimeout(boot, 30));
+}

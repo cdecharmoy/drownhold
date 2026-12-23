@@ -1,0 +1,42 @@
+/* Hero models from files. To add one: put bram.glb in models/ and add a line to CUSTOM, for example
+     bram: { file: 'models/bram.glb' }
+   Optional: turn (degrees, if it faces the wrong way), size (1 = same height as the built-in hero), clips: { run: 'its name' }.
+   Anything missing or broken falls back to the built-in hero. */
+const CUSTOM = {
+};
+const Models = (() => {
+  const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
+  let env = null, libs = null;
+  const script = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(Error('The model reader could not be downloaded')); document.head.append(s); });
+  const lib = () => libs || (libs = Promise.all([script(LIB + 'loaders/GLTFLoader.js'), script(LIB + 'utils/SkeletonUtils.js')]).catch(e => { libs = null; throw e; }));
+  const parse = buf => new Promise((ok, no) => { // plain image loading: the page may not fetch the reader's temporary picture links
+    const cib = window.createImageBitmap; try { window.createImageBitmap = undefined; new THREE.GLTFLoader().parse(buf, '', ok, e => no(e instanceof Error ? e : Error(e && e.message || 'unreadable'))); } catch (e) { no(e); } finally { window.createImageBitmap = cib; } });
+  function bounds(root) { // true size of the posed model, bones included
+    const b = new THREE.Box3(); root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position, step = Math.max(1, Math.floor(p.count / 3000)); for (let i = 0; i < p.count; i += step) { V.fromBufferAttribute(p, i); if (o.isSkinnedMesh) o.boneTransform(i, V); V.applyMatrix4(o.matrixWorld); b.expandByPoint(V); } }); return b;
+  }
+  const WORD = { idle: /idle|stand|breath/i, run: /run|jog/i, walk: /walk/i, attack: /attack|swing|slash|punch|strike|shoot/i, cast: /cast|spell|skill/i, death: /death|die|dying|dead/i };
+  function steady(clip) { // keep feet under the hero: take the forward drift out of a run
+    for (const t of clip.tracks) { if (!/\.position$/.test(t.name) || t.times.length < 2) continue; const n = t.times.length, v = t.values, T = t.times[n - 1] - t.times[0] || 1, d = [0, 1, 2].map(k => v[(n - 1) * 3 + k] - v[k]); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) v[i * 3 + k] -= d[k] * (t.times[i] - t.times[0]) / T; } return clip;
+  }
+  async function load(id, buf, opt = {}) {
+    if (buf.byteLength > 40e6) throw Error('That file is over 40 MB, which is too big for a phone'); if (new TextDecoder().decode(buf.slice(0, 4)) !== 'glTF') throw Error('It is not a .glb file'); await lib(); const g = await parse(buf); let tris = 0, bones = 0, meshes = 0, team = false;
+    g.scene.traverse(o => { if (o.isBone) bones++; if (!o.isMesh) return; meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; for (const m of [].concat(o.material)) { if (/team/i.test(m.name)) team = true; if (m.isMeshStandardMaterial) { m.envMap = env; m.envMapIntensity = .8; } } }); if (!meshes) throw Error('There is no shape in that file');
+    const b = bounds(g.scene), size = b.getSize(new THREE.Vector3()); if (!(size.y > 0)) throw Error('That model has no height'); const clips = {}; for (const k in WORD) { const want = opt.clips && opt.clips[k], c = g.animations.find(a => want ? a.name === want : WORD[k].test(a.name)); if (c) clips[k] = c; } if (clips.run) steady(clips.run); if (clips.walk) { steady(clips.walk); clips.run = clips.run || clips.walk; }
+    const h = HERO_MODEL[id](0).h * HEROES[id].scale * 1.08; ready[id] = { g, clips, opt, team, h: h * (opt.size || 1), k: h * (opt.size || 1) / size.y, at: [-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2] };
+    return { tris: Math.round(tris), bones, mb: buf.byteLength / 1048576, clips: Object.keys(clips), names: g.animations.map(a => a.name), team };
+  }
+  const forSkin = m => skinned[m.uuid] || (skinned[m.uuid] = (() => { const c = m.clone(); c.skinning = true; c.depthFunc = m.depthFunc; return c; })());
+  function make(id, team, see) {
+    const M = ready[id], g = new THREE.Group(), turn = new THREE.Group(), m = THREE.SkeletonUtils.clone(M.g.scene), list = []; m.position.add(V.set(...M.at)); turn.add(m); turn.scale.setScalar(M.k); turn.rotation.y = (M.opt.turn || 0) * Math.PI / 180; g.add(turn); m.traverse(o => o.isMesh && list.push(o));
+    for (const o of list) { o.castShadow = true; o.frustumCulled = false; const tint = x => { if (!/team/i.test(x.name)) return x; const c = x.clone(); c.color = col(TEAM[team]); return c; }; o.material = Array.isArray(o.material) ? o.material.map(tint) : tint(o.material); if (see) { o.renderOrder = 2; const mt = o.isSkinnedMesh ? forSkin(xray[team]) : xray[team], x = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mt) : new THREE.Mesh(o.geometry, mt); if (o.isSkinnedMesh) x.bind(o.skeleton, o.bindMatrix); x.renderOrder = 1; x.frustumCulled = false; o.add(x); } }
+    const u = g.userData = { custom: true, turn, h: M.h, act: {}, now: null }; const names = Object.keys(M.clips); if (names.length) { u.mix = new THREE.AnimationMixer(m); for (const n of names) { const a = u.act[n] = u.mix.clipAction(M.clips[n]); if (n !== 'idle' && n !== 'run' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } } return g;
+  }
+  function pose(g, a) { // plays the file's own animations; anything it lacks is done by moving the whole figure
+    const u = g.userData, A = u.act, dt = a.dt || .016, want = a.cast > .02 && A.cast ? 'cast' : a.atk > .02 && A.attack ? 'attack' : a.moving && A.run ? 'run' : 'idle';
+    if (u.mix) { const n = A[want] ? want : null; if (n !== u.now) { const from = A[u.now], to = A[n]; if (to) { to.reset().setEffectiveTimeScale(n === 'attack' || n === 'cast' ? to.getClip().duration / .5 : 1).fadeIn(from ? .1 : 0).play(); } if (from) from.fadeOut(.1); u.now = n; } u.mix.update(dt); }
+    const s = Math.sin(a.walk), stiff = !A.run && a.moving; u.turn.position.y = stiff ? Math.abs(Math.cos(a.walk)) * .16 : A.idle ? 0 : Math.sin(a.t * 2) * .015; u.turn.rotation.z = stiff ? s * .07 : 0; g.children[0].rotation.x = (stiff ? .12 : 0) + (A.attack ? 0 : a.atk * .38) - (A.cast ? 0 : a.cast * .22);
+  }
+  const drop = id => { delete ready[id]; };
+  async function boot() { const l = Object.entries(CUSTOM).filter(([id]) => HEROES[id]); await Promise.all(l.map(async ([id, o]) => { try { const r = await fetch(o.file); if (!r.ok) throw Error(r.status); await load(id, await r.arrayBuffer(), o); } catch (e) { console.warn('Using the built-in ' + id + ':', e.message || e); } })); }
+  return { has: id => !!ready[id], make, pose, load, drop, boot, forSkin, set env(t) { env = t; } };
+})();
