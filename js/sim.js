@@ -214,9 +214,15 @@ class Game {
   step(e, tx, tz, sp, stop = .1) {
     let dx = tx - e.x, dz = tz - e.z, d = hyp(dx, dz); if (d <= stop) return true; dx /= d; dz /= d;
     const obs = this.obst(e); // steer round circles ahead of us
-    for (const o of obs) { const ox = o.x - e.x, oz = o.z - e.z, f = ox * dx + oz * dz, R = o.r + e.r + .15; if (f <= 0 || f > Math.min(d, R + 3)) continue; const s = ox * -dz + oz * dx; if (Math.abs(s) < R && hyp(tx - o.x, tz - o.z) > R - .3) { const g = s > 0 || (s === 0 && e.id & 1) ? -1 : 1, od = hyp(ox, oz) || 1, tx2 = -oz / od * -g, tz2 = ox / od * -g, sgn = tx2 * dx + tz2 * dz < -.2 ? -1 : 1, w = clamp((R + 3 - od) / 3, .25, 1); dx = dx * (1 - w) + tx2 * w * sgn; dz = dz * (1 - w) + tz2 * w * sgn; const q = hyp(dx, dz) || 1; dx /= q; dz /= q; break; } }
+    for (const o of obs) { const ox = o.x - e.x, oz = o.z - e.z, f = ox * dx + oz * dz, R = this.girth(o, e) + .15; if (f <= 0 || f > Math.min(d, R + 3)) continue; const s = ox * -dz + oz * dx; if (Math.abs(s) < R && hyp(tx - o.x, tz - o.z) > R - .3) { const g = s > 0 || (s === 0 && e.id & 1) ? -1 : 1, od = hyp(ox, oz) || 1, tx2 = -oz / od * -g, tz2 = ox / od * -g, sgn = tx2 * dx + tz2 * dz < -.2 ? -1 : 1, w = clamp((R + 3 - od) / 3, .25, 1); dx = dx * (1 - w) + tx2 * w * sgn; dz = dz * (1 - w) + tz2 * w * sgn; const q = hyp(dx, dz) || 1; dx /= q; dz /= q; break; } }
     const m = Math.min(sp * DT, d); e.x += dx * m; e.z += dz * m; e.moving = this.t; e.face = turn(e.face, Math.atan2(dz, dx), 14 * DT); return false;
   }
+  slide(e, dx, dz, sp) { // the stick: go where it points, and glide along whatever is in the way
+    const obs = this.obst(e), m = sp * DT, d = hyp(dx, dz) || 1; dx /= d; dz /= d;
+    for (const a of [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.5, -1.5]) { const c = Math.cos(a), s = Math.sin(a), x = dx * c - dz * s, z = dx * s + dz * c;
+      if (obs.every(o => { const R = this.girth(o, e), px = e.x + x * .5 - o.x, pz = e.z + z * .5 - o.z; return px * px + pz * pz >= R * R || px * x + pz * z > 0; })) { e.x += x * m; e.z += z * m; e.moving = this.t; e.face = turn(e.face, Math.atan2(z, x), 14 * DT); return; } }
+  }
+  girth(o, e) { return o.tree ? o.r * .5 + e.r * .7 : o.r + e.r; } // a trunk stops you, not the whole crown
   obst(e) { const l = near(e.x, e.z).slice(); for (const t of this.towers) if (!t.dead && t !== e && Math.abs(t.x - e.x) < 8) l.push(t); for (const w of this.walls) if (w.team !== e.team) l.push(w); return l; }
   walk(e, tx, tz, stop) { // go around forests instead of into them
     if (Nav.clear(e.x, e.z, tx, tz)) { e.path = null; return this.step(e, tx, tz, this.speed(e), stop); }
@@ -224,7 +230,7 @@ class Game {
     const p = e.path; while (p.length > 1 && Nav.clear(e.x, e.z, p[1][0], p[1][1])) p.shift(); if (!p.length) return this.step(e, tx, tz, this.speed(e), stop); if (this.step(e, p[0][0], p[0][1], this.speed(e), .4)) { p.shift(); if (!p.length && hyp(e.x - tx, e.z - tz) < 3) return true; } return false;
   }
   settle(e) {
-    for (const o of this.obst(e)) { const dx = e.x - o.x, dz = e.z - o.z, d = hyp(dx, dz) || .01, R = o.r + e.r; if (d < R) { e.x = o.x + dx / d * R; e.z = o.z + dz / d * R; } }
+    for (const o of this.obst(e)) { const dx = e.x - o.x, dz = e.z - o.z, d = hyp(dx, dz) || .01, R = this.girth(o, e); if (d < R) { e.x = o.x + dx / d * R; e.z = o.z + dz / d * R; } }
 const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
   }
 
@@ -365,7 +371,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (h.wind > 0) return; const c = h.cmd, root = this.has(h, 'root');
     if (c.t === 'dir') { // touch stick or keys, with optional held attack
       if (h.hold) { const t = this.pick(h); if (t && this.inRange(h, t) && h.atkT <= 0) { this.swing(h, t); return; } }
-      if (!root) this.step(h, h.x + c.dx * 5, h.z + c.dz * 5, this.speed(h) * (c.m || 1)); return;
+      if (!root) this.slide(h, c.dx, c.dz, this.speed(h) * (c.m || 1)); return;
     }
     if (h.hold && c.t === 'stop') { const t = this.pick(h, h.range + 6); if (t) { if (this.inRange(h, t)) this.swing(h, t); else if (!root) this.walk(h, t.x, t.z, .1); } return; }
     if (c.t === 'move') { if (root) return; if (this.walk(h, c.x, c.z, .25)) h.cmd = { t: 'stop' }; return; }
