@@ -4,6 +4,7 @@
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
   bram: { file: 'models/bram.glb', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
+  tull: { file: 'models/tull.glb', size: 1.15, bright: 1.7 },
 };
 const Models = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
