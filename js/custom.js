@@ -3,6 +3,7 @@
    Optional: turn (degrees, if it faces the wrong way), size (1 = same height as the built-in hero), clips: { run: 'its name' }.
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
+  bram: { file: 'models/bram.glb', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
 };
 const Models = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
@@ -20,7 +21,7 @@ const Models = (() => {
   }
   async function load(id, buf, opt = {}) {
     if (buf.byteLength > 40e6) throw Error('That file is over 40 MB, which is too big for a phone'); if (new TextDecoder().decode(buf.slice(0, 4)) !== 'glTF') throw Error('It is not a .glb file'); await lib(); const g = await parse(buf); let tris = 0, bones = 0, meshes = 0, team = false;
-    g.scene.traverse(o => { if (o.isBone) bones++; if (!o.isMesh) return; meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; for (const m of [].concat(o.material)) { if (/team/i.test(m.name)) team = true; if (m.isMeshStandardMaterial) { m.envMap = env; m.envMapIntensity = .8; } } }); if (!meshes) throw Error('There is no shape in that file');
+    g.scene.traverse(o => { if (o.isBone) bones++; if (!o.isMesh) return; meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; for (const m of [].concat(o.material)) { if (/team/i.test(m.name)) team = true; if (m.isMeshStandardMaterial) { m.envMap = env; m.envMapIntensity = .8; if (opt.bright) m.color.setScalar(opt.bright); } } }); if (!meshes) throw Error('There is no shape in that file');
     const b = bounds(g.scene), size = b.getSize(new THREE.Vector3()); if (!(size.y > 0)) throw Error('That model has no height'); const clips = {}; for (const k in WORD) { const want = opt.clips && opt.clips[k], c = g.animations.find(a => want ? a.name === want : WORD[k].test(a.name)); if (c) clips[k] = c; } if (clips.run) steady(clips.run); if (clips.walk) { steady(clips.walk); clips.run = clips.run || clips.walk; }
     const h = HERO_MODEL[id](0).h * HEROES[id].scale * 1.08; ready[id] = { g, clips, opt, team, h: h * (opt.size || 1), k: h * (opt.size || 1) / size.y, at: [-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2] };
     return { tris: Math.round(tris), bones, mb: buf.byteLength / 1048576, clips: Object.keys(clips), names: g.animations.map(a => a.name), team };

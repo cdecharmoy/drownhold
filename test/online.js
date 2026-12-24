@@ -5,7 +5,7 @@ const root = require('path').join(__dirname, '..'), three = fs.readFileSync(proc
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html')); try { const b = fs.readFileSync(f); r.setHeader('content-type', { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(f)] || 'application/octet-stream'); r.end(b); } catch { r.statusCode = 404; r.end(); } });
 srv.listen(0, async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ctx = await b.newContext({ viewport: { width: 640, height: 360 } }), errs = [];
-  await ctx.route(/cdnjs.*three/, r => r.fulfill({ body: three, contentType: 'text/javascript' })); await ctx.route(/fonts\./, r => r.abort());
+  await ctx.route(/cdnjs.*three/, r => r.fulfill({ body: three, contentType: 'text/javascript' })); await ctx.route(/fonts\./, r => r.abort()); await ctx.route(/jsdelivr.*three@/, r => r.fulfill({ body: fs.readFileSync(path.join(path.dirname(require.resolve('three/package.json')), r.request().url().split('@0.128.0/')[1])), contentType: 'text/javascript' }));
   const base = `http://localhost:${srv.address().port}/?local=1`;
   const open = async url => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForSelector('#load', { state: 'detached', timeout: 90000 }); return p; };
   const h = await open(base); await h.click('#friendBtn'); const url = await h.textContent('.card .tip');
