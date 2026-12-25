@@ -20,6 +20,7 @@ const CUSTOM = {
   jory: { file: 'models/jory.z.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'Charged_Spell_Cast' } },
   magnus: { file: 'models/magnus.z.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
   oda: { file: 'models/oda.z.glb', size: 1.15, bright: 1.4, clips: { attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast' } },
+  jewel: { file: 'models/jewel.z.glb', size: 1.15, bright: 0.75, clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Double_Combo_Attack|baselayer', cast: 'Armature|mage_soell_cast_1|baselayer' } },
 };
 const Models = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
