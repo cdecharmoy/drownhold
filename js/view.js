@@ -120,12 +120,17 @@ const View = (() => {
   const hideHero = () => { if (sHero) sHero.visible = false; };
   function drawStage(dt, box) { // box: the empty part of the screen the hero should fill, in CSS px
     clock += dt; sSpin += dt * .35; if (sHero) { sHero.rotation.y = Math.sin(sSpin) * .7; pose(sHero, { walk: 0, t: clock, dt, atk: 0, cast: Math.max(0, Math.sin(clock * .8) - .93) * 14 }); } if (stage.wheel) stage.wheel.rotation.z = clock * .3;
-    sCam.aspect = W / H; const tall = sHero ? sHero.userData.h : 4, need = Math.max(7.6, tall * 1.75), mid = Math.max(1.9, tall * .5), k = 2 * Math.tan(15 * Math.PI / 180), dz = Math.max(need * H / box.h, need * .95 * H / box.w) / k; sCam.position.set(0, mid + dz * .13, dz); sCam.lookAt(0, mid, 0); sCam.setViewOffset(W, H, W / 2 - (box.x + box.w / 2), H / 2 - (box.y + box.h / 2), W, H); Dim.u.dimK.value = 0; R.render(stage, sCam); ctx.clearRect(0, 0, W, H);
+    sCam.aspect = W / H; const tall = sHero ? sHero.userData.h : 4, need = Math.max(7.6, tall * 1.75), mid = Math.max(1.9, tall * .5), k = 2 * Math.tan(15 * Math.PI / 180), dz = Math.max(need * H / box.h, need * .95 * H / box.w) / k; sCam.position.set(0, mid + dz * .13, dz); stage.fog.near = dz + 8; stage.fog.far = dz + 59; sCam.lookAt(0, mid, 0); sCam.setViewOffset(W, H, W / 2 - (box.x + box.w / 2), H / 2 - (box.y + box.h / 2), W, H); Dim.u.dimK.value = 0; R.render(stage, sCam); ctx.clearRect(0, 0, W, H);
   }
   let fScene, fCam; const FACE_BG = { jewel: 0x16483c, tull: 0x3f5a50, ines: 0x5a2f26, oda: 0x3c4a28, bram: 0x1c0d0a, vesper: 0x27404c, pell: 0x54431c, hob: 0x3d304f, sabla: 0x4f5f63, gant: 0x4e2219, tamsin: 0x55430f, edrik: 0x4a1f28, orla: 0x3a2650, nerys: 0x1f4a4c, jory: 0x3d4a16, ebba: 0x26465c, magnus: 0x5a3a14 };
   function face(id) { // a small portrait, rendered from whichever model the hero uses
     if (!fScene) { fScene = new THREE.Scene(); lights(fScene, false); const w2 = new THREE.PointLight(0xffb070, 1.2, 12); w2.position.set(3, 3, 3); fScene.add(w2); fCam = new THREE.PerspectiveCamera(26, 1, .1, 50); }
     R.setPixelRatio(1); R.setSize(160, 160, false); const m = heroModel(id, 0), file = m.userData.custom, y = file ? m.userData.h * .7 : id === 'bram' ? m.userData.h * .65 : (m.userData.face || m.userData.h) * (id === 'tull' ? .86 : .76), far = file ? m.userData.h * 1.15 : id === 'tull' ? 6.8 : id === 'bram' ? 5.6 : 4.9; m.rotation.y = id === 'ebba' ? -.5 : .45; fScene.add(m); fScene.background = col(FACE_BG[id] || 0x3a4240); fCam.position.set(0, y + .3, far); fCam.lookAt(0, y, 0); Dim.u.dimK.value = 0; R.render(fScene, fCam); faces[id] = R.domElement.toDataURL('image/jpeg', .85); fScene.remove(m);
+  }
+  function card(id, team) { // a tall full-body picture for the versus screen
+    if (!fScene) face(id);
+    R.setPixelRatio(1); R.setSize(300, 440, false); const m = heroModel(id, team), box = new THREE.Box3(), h = m.userData.h || 4, cam2 = new THREE.PerspectiveCamera(26, 300 / 440, .1, 80); m.rotation.y = .35; fScene.add(m); pose(m, { walk: 0, t: 1, dt: .016, atk: 0, cast: 0 }); fScene.background = col(FACE_BG[id] || 0x3a4240);
+    const far = h * 1.3 / (2 * Math.tan(13 * Math.PI / 180)); cam2.position.set(0, h * .62, far); cam2.lookAt(0, h * .5, 0); Dim.u.dimK.value = 0; R.render(fScene, cam2); const url = R.domElement.toDataURL('image/jpeg', .88); fScene.remove(m); resize(); return url;
   }
   function makeFaces() { for (const id of HERO_IDS) faces[id] = `faces/${id}.jpg`; resize(); }
 
@@ -300,5 +305,5 @@ const View = (() => {
   function setQuality(q) { quality = q; sun.castShadow = q !== 'low'; fr = 0; slow = 0; resize(); }
   function miniToWorld(fx, fz) { return { x: (fx - .5) * 148, z: (fz - .5) * 92 }; }
   function pickUnit(px, py, team) { let b = null, bd = 44; for (const e of G.ents) { if (e.dead || e.team === team || !visible(e)) continue; const u = units.get(e.id); if (!u || u.x === undefined) continue; const [x, y] = toScreen(u.x, u.h * .4, u.z), d = hyp(x - px, y - py) - (e.kind === 'hero' ? 10 : e.kind === 'tower' || e.kind === 'core' || e.boss ? 24 : 0); if (d < bd - 14) { bd = d + 14; b = e; } } return b; }
-  return { init, start, frame, event, resize, showHero, hideHero, drawStage, setSide, face: id => { face(id); resize(); }, faces, aim, wardAim, shown, groundAt, setQuality, miniToWorld, pickUnit, set peek(p) { peek = p; }, set zoom(z) { zoom = clamp(z, .6, 2); }, get zoom() { return zoom; }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles }) };
+  return { init, start, frame, event, resize, showHero, hideHero, drawStage, card, setSide, face: id => { face(id); resize(); }, faces, aim, wardAim, shown, groundAt, setQuality, miniToWorld, pickUnit, set peek(p) { peek = p; }, set zoom(z) { zoom = clamp(z, .6, 2); }, get zoom() { return zoom; }, info: () => ({ calls: R.info.render.calls, tris: R.info.render.triangles }) };
 })();

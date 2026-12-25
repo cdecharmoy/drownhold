@@ -29,7 +29,14 @@
   function setSide(s) { side = s; store.set('side', s); body.classList.toggle('dark-side', s === 1); for (const b of $('sides').querySelectorAll('button')) { b.classList.toggle('on', +b.dataset.s === s); b.setAttribute('aria-pressed', +b.dataset.s === s); } View.setSide(s); why(); }
   function showAb(i) { $('pDesc').innerHTML = abilityText(hero, i); [...$('pAb').children].forEach((b, k) => b.classList.toggle('on', k === i)); }
   function setDiff(d) { diff = d; store.set('diff', d); for (const b of $('diff').children) b.classList.toggle('on', +b.dataset.d === d); }
-  function stageBox() { const p = document.querySelector('.panel').getBoundingClientRect(), t = document.querySelector('#pick h1').getBoundingClientRect(); const s = $('sides').getBoundingClientRect(), y = t.bottom * .78; box = { x: 0, y, w: innerWidth > innerHeight ? p.left : innerWidth, h: Math.max(60, s.top - y) }; }
+  function stageBox() { const r = $($('menu').hidden ? 'stageArea' : 'menuStage').getBoundingClientRect(); box = { x: r.left, y: r.top, w: Math.max(60, r.width), h: Math.max(60, r.height) }; }
+  function screen(name) { $('menu').hidden = name !== 'menu'; $('pick').hidden = name !== 'pick'; body.classList.toggle('at-pick', !!name); if (name === 'menu') $('featured').innerHTML = `<b>${HEROES[hero].name}</b>${HEROES[hero].title}`; if (name) stageBox(); }
+  /* your team fills as you choose; the enemy stays hidden until the versus screen */
+  function slots() {
+    const slot = (id, tag, cls = '') => `<span class="${cls}">${id ? `<img src="${View.faces[id]}" alt="">` : '<i>?</i>'}<small>${tag}</small></span>`, mate = link && other && other.pick;
+    $('usSlots').innerHTML = slot(!link || chosen ? hero : null, 'You', 'me') + slot(mate, link ? 'Friend' : 'Bot') + slot(null, 'Bot');
+    $('foeSlots').innerHTML = slot(null, 'Enemy').repeat(3);
+  }
 
   function lineUp(friend) { // every hero in a match is different: the bots fill in from what is left
     const pool = HERO_IDS.filter(h => h !== hero && h !== friend).sort(() => Math.random() - .5), melee = h => HEROES[h].range < 4, take = f => { const i = Math.max(0, pool.findIndex(f)); return pool.splice(i, 1)[0]; };
@@ -43,9 +50,23 @@
     if (link) { const f = G.heroes[i + 1 - slot]; G.friend = f.id; G.friendName = pal || f.D.name.split(' ')[0]; }
     for (const h of G.heroes) Models.need(h.hero); // the planning minute covers the download
     Turn.set(true);
-    View.start(G); View.resize(); body.classList.remove('at-pick'); $('pick').hidden = true; $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350);
+    View.start(G); View.resize(); screen(null); $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = 0; closeSheet(); paused = true; versus(() => { planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350); });
   }
 
+  /* ---- versus: both teams, while their models arrive ---- */
+  let vsNow = null;
+  function endVs() { vsNow = null; $('vs').hidden = true; $('vs').innerHTML = ''; }
+  function versus(then) {
+    const me = G.player, el = $('vs'), token = vsNow = {}, at = performance.now();
+    const team = t => G.heroes.filter(h => h.team === t).sort((a, b) => (b === me) - (a === me));
+    const half = t => `<div class="team t${t}"><h2>${SIDES[t].name}</h2><div>${team(t).map(h => `<figure data-h="${h.hero}" class="${h === me ? 'me' : ''}"><img src="${View.faces[h.hero]}" alt=""><figcaption><b>${h.D.name}</b>${h === me ? 'You' : h.id === G.friend ? G.friendName : h.D.role}</figcaption></figure>`).join('')}</div></div>`;
+    el.innerHTML = half(me.team) + '<strong>VS</strong>' + half(1 - me.team) + `<footer><em><i></i></em><p>${STORY[me.hero][SIDES[me.team].id]}</p><span>Raising the gates</span></footer>`; el.hidden = false;
+    let n = 0, ready = false; const bar = el.querySelector('footer i'), total = G.heroes.length;
+    const finish = () => { if (vsNow !== token) return; endVs(); then(); };
+    const each = G.heroes.map(h => Models.need(h.hero).then(() => { if (vsNow !== token) return; bar.style.transform = `scaleX(${++n / total})`; try { const img = el.querySelector(`figure[data-h="${h.hero}"] img`); img.src = View.card(h.hero, h.team); img.classList.add('full'); } catch (e) { console.warn(e); } }));
+    Promise.race([Promise.all(each), new Promise(r => setTimeout(r, 12000))]).then(() => { if (vsNow !== token) return; ready = true; el.querySelector('footer span').textContent = 'Tap to continue'; setTimeout(finish, Math.max(1200, 5000 - (performance.now() - at))); });
+    el.onclick = () => { if (ready) finish(); };
+  }
   /* ---- playing with a friend ---- */
   /* One link lasts the whole session: after a match both return to the pick screen, still connected. */
   const invite = () => new URLSearchParams(location.hash.slice(1)).get('join');
@@ -56,12 +77,12 @@
   const tell = () => { if (link && joined) link.send({ pick: chosen ? hero : null, ready, name: store.get('name', '') }); };
   function lobby() { // what the pick screen offers, alone or with a friend
     const guest = link ? !hosting : !!invite(), t = taken(), clash = chosen && t === hero, name = id => HEROES[id].name.split(' ')[0];
-    $('play').textContent = !link ? guest ? 'Join your friend' : 'Start match' : !joined ? 'Waiting for your friend to join' : !chosen ? 'Choose a hero' : clash ? `${name(hero)} is taken` : ready ? 'Ready. Tap to change' : 'Ready';
+    $('play').textContent = !link ? guest ? 'Join your friend' : 'Lock in' : !joined ? 'Waiting for your friend to join' : !chosen ? 'Choose a hero' : clash ? `${name(hero)} is taken` : ready ? 'Ready. Tap to change' : 'Ready';
     $('play').disabled = !!link && (!joined || !chosen || clash);
     for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === hero && (!link || chosen));
-    $('diff').hidden = $('sides').hidden = guest; $('friendBtn').hidden = !link && (!Link.available || guest); $('friendBtn').textContent = link ? 'Stop playing together' : 'Play with a friend';
+    $('diff').hidden = $('sides').hidden = guest; $('friendBtn').hidden = !Link.available || guest; $('back').setAttribute('aria-label', link ? 'Stop playing together' : 'Back to the home screen'); $('back').textContent = link ? '×' : '‹';
     for (const b of $('roster').children) { const theirs = !!link && !!other && b.dataset.h === other.pick; b.classList.toggle('theirs', theirs); b.classList.toggle('taken', b.dataset.h === t); b.title = theirs ? 'Your friend’s choice' : ''; }
-    $('note').hidden = !link && !guest; $('nm').hidden = !link && !guest;
+    slots(); $('note').hidden = !link && !guest; $('nm').hidden = !link && !guest;
     const who = other && other.name || 'Your friend', them = !other ? 'Your friend is not on this screen yet.' : !other.pick ? `${who} is choosing.` : other.ready ? `${who} is ready as ${name(other.pick)}.` : `${who} is looking at ${name(other.pick)}.`;
     $('note').textContent = !link || !joined ? `Step 1 of 2: ${guest ? 'connecting to your friend…' : 'waiting for your friend to join.'}` : `Step 2 of 2: ${clash ? 'your friend has this hero, choose another.' : ready ? `you are in as ${name(hero)}.` : chosen ? 'tap Ready, or choose another hero.' : 'choose your hero, then tap Ready.'} ${them}`;
   }
@@ -127,7 +148,7 @@
     const slide = $('planSlide'); slide.oninput = () => { $('planName').textContent = PLAN_NAMES[PLAN_KINDS[+slide.value]]; }; // the rest redraws on release
     slide.onchange = () => { act('setPlan', PLAN_KINDS[+slide.value]); later(() => { store.set('plan-' + p.hero, { k: p.plan, o: p.order }); planSheet(); }); };
   }
-  function toPick(keep) { if (keep !== true) hangUp(); net = null; planT = 0; G = null; closeSheet(); $('board').hidden = true; $('pick').hidden = false; $('hud').hidden = true; body.classList.add('at-pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
+  function toPick(keep) { if (keep !== true) hangUp(); net = null; planT = 0; G = null; endVs(); closeSheet(); $('board').hidden = true; $('hud').hidden = true; screen('pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
 
   /* ---- match hud ---- */
   let abEl = [];
@@ -271,13 +292,13 @@
   const held = new Set(), ARROW = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }; let arrows = false;
   function keysMove() { let x = 0, z = 0; for (const k of held) if (ARROW[k]) { x += ARROW[k][0]; z += ARROW[k][1]; } if (x || z) { const d = hyp(x, z); cmd({ t: 'dir', dx: x / d, dz: z / d }); arrows = true; } else if (arrows) { arrows = false; if (walking()) cmd({ t: 'stop' }); } }
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G) return; if (k === 'tab' && $('sheet').hidden) { e.preventDefault(); board(); return; } if (k === 'escape') { e.preventDefault(); if (!$('board').hidden) board(false); else if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G || vsNow) return; if (k === 'tab' && $('sheet').hidden) { e.preventDefault(); board(); return; } if (k === 'escape') { e.preventDefault(); if (!$('board').hidden) board(false); else if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
     if (k === ' ' || ARROW[k]) e.preventDefault(); if (e.repeat) return; held.add(k); const i = 'qwer'.indexOf(k); if (i >= 0) { mode('mouse'); if (!auto && e.shiftKey) { act('level', i); return; } hoverKey = i; } else if (k === ' ') act('hold', true); else if (k === 'f') { const w = View.groundAt(mouse.x, mouse.y); placeWard(w.x, w.z); } else if (k === 'b') recall(); else if (k === 's') cmd({ t: 'stop' }); else if (k === 'g') guideSheet(G.player.hero);
   });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); held.delete(k); if (!G) return; const i = 'qwer'.indexOf(k); if (i >= 0 && hoverKey === i) { hoverKey = -1; if (!paused) { const w = View.groundAt(mouse.x, mouse.y); cast(i, w.x, w.z); } } if (k === ' ') act('hold', false); });
   addEventListener('blur', () => { held.clear(); mouse.down = false; hoverKey = -1; });
-  addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest('.panel,.card')) e.preventDefault(); }, { passive: false });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { Sound.pause(); if (G && !G.over && $('sheet').hidden) menuSheet(); } else Sound.resume(); });
+  addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest('.lib,#pDesc,.card')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { Sound.pause(); if (G && !G.over && !vsNow && $('sheet').hidden) menuSheet(); } else Sound.resume(); });
 
   /* ---- sheets ---- */
   const card = document.querySelector('.card'); let sheetClick = null;
@@ -313,6 +334,8 @@
   async function tryIt() { try { const r = await Models.load(hero, buf, { turn: turned }); tried = `<b>It works.</b> ${r.mb.toFixed(1)} MB, ${r.tris.toLocaleString('en')} triangles. ${r.clips.length ? `Animations found: ${r.clips.join(', ')}.` : 'No animations, so the whole figure will bob and lean.'}${r.mb > 5 || r.tris > 30000 ? ' That is heavy for a phone. Ask your tool for a smaller version.' : ''} Close this to look at it.`; refit(); } catch (e) { tried = `<b>That file did not load.</b> ${esc(e.message || e)}.`; } trySheet(); }
   picker.addEventListener('change', async () => { const f = picker.files[0]; if (!f) return; tried = 'Reading the file…'; trySheet(); buf = await f.arrayBuffer(); turned = 0; tryIt(); });
 
+  const LOAD_TIPS = ['Landing the final hit on a wright pays full gold.', 'When the tide drains, the middle is the shortcut.', 'A ward sees over the trees for two minutes.', 'Your ultimate unlocks at level 5 and grows at 8 and 11.', 'Trees block sight. Wait among them.'];
+  let tipN = Math.random() * LOAD_TIPS.length | 0; const nextTip = () => { $('loadTip').textContent = LOAD_TIPS[tipN++ % LOAD_TIPS.length]; }; nextTip(); const tipT = setInterval(nextTip, 3500);
   async function boot() {
     await Models.need(hero); try { View.init(gl, over, mini); } catch (err) { console.error(err); $('load').lastChild.textContent = 'This browser could not start 3D graphics.'; return; }
     if (matchMedia('(pointer:fine)').matches && !matchMedia('(pointer:coarse)').matches) mode('mouse'); View.setQuality(gfx);
@@ -320,8 +343,8 @@
     $('top').addEventListener('pointerdown', e => { e.preventDefault(); board(); }); $('top').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); board(); } });
     $('board').addEventListener('click', e => { if (e.target.closest('button')) board(false); });
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
-    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => link ? hangUp() : hostSheet(); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(+b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = menuSheet; $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
-    setSide(side); pick(hero); setDiff(diff); stageBox(); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
+    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = menuSheet; $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
+    setSide(side); pick(hero); setDiff(diff); screen(invite() ? 'pick' : 'menu'); clearInterval(tipT); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
   }
   window.SF = { get game() { return G; }, View, begin, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
   requestAnimationFrame(() => setTimeout(boot, 30));
