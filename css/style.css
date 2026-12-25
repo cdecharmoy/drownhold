@@ -205,3 +205,8 @@ html.rot{overflow:hidden}html.rot body{position:fixed;left:0;top:0;right:auto;bo
 @media(max-height:480px) and (orientation:landscape){.touch #me{width:318px}}
 @media(max-width:760px) and (orientation:landscape){.touch #me{left:70px;transform:none}}
 @media(orientation:portrait) and (max-width:700px){.touch #me{width:236px}}
+/* hero demo: its bar takes the scoreboard's place */
+#hud.demo :is(#top,#allies){display:none}
+#demo{position:absolute;top:0;left:50%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;background:var(--ink);border-radius:0 0 8px 8px;padding:4px 8px 6px;font-size:13px;white-space:nowrap;pointer-events:auto;z-index:3}#demo[hidden]{display:none}#demo p{margin:0;font-variant-numeric:tabular-nums}#demo div{display:flex;align-items:center;gap:4px}#demo button{min-width:32px;height:32px;padding:0 7px;border-radius:6px;border:1px solid #dba93a80;background:#ffffff14;color:#fff;font:inherit}#demo span{min-width:52px;text-align:center}
+.try{margin:8px 0;width:100%}
+@media(orientation:portrait) and (max-width:700px){#demo{top:152px}#hud.demo #hint{top:232px}}

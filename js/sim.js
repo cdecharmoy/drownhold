@@ -6,11 +6,13 @@ const WARD = { life: 120, every: 50, max: 2, reach: 9, spot: 5, bounty: 40 }; //
 const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const HALF = MAP.base - 5;
+const DEMO = { hero: -6, dummy: 1, wave: 7 }; // where the demo stands things, along the north causeway
+const DUMMY = { name: 'Training dummy', role: 'Target', scale: 1, hp: 3000, hpL: 0, ad: 0, adL: 0, armor: 15, armorL: 0, ms: 0, as: 1, regen: 0, ab: [] };
 const xpNeed = l => 90 + l * 46;
 
 class Game {
-  constructor({ teams, player = null, friend = null, diff = 1, seed = 1 }) {
-    this.seed = seed >>> 0; this.t = 0; this.next = 1; this.ents = []; this.projs = []; this.zones = []; this.timers = []; this.walls = []; this.events = []; this.wards = [];
+  constructor({ teams, player = null, friend = null, diff = 1, seed = 1, demo = null }) {
+    this.demo = demo; this.seed = seed >>> 0; this.t = 0; this.next = 1; this.ents = []; this.projs = []; this.zones = []; this.timers = []; this.walls = []; this.events = []; this.wards = [];
     this.diff = diff; this.over = null; this.wave = 0; this.waveT = 6; this.kills = [0, 0]; this.lamp = [0, 0]; this.first = false;
     this.goal = [{ lane: 0, t: 0 }, { lane: 1, t: 0 }];
     this.towers = [];
@@ -33,10 +35,11 @@ class Game {
     for (const h of this.heroes) this.setPlan(h, h.bot && this.rnd() < .4 ? this.rnd() < .5 ? 'dmg1' : 'tank1' : 'std');
     this.boss = null; this.bossT = 0;
     for (const h of this.heroes) if (h.bot) this.levelBot(h);
+    if (demo) this.demoSetup();
   }
   rnd() { let t = this.seed += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   add(o) { const e = Object.assign({ id: this.next++, buffs: [], atkT: 0, wind: 0, face: o.team ? Math.PI : 0, shield: 0, shieldT: 0, dead: false, vis: [true, true] }, o); e.mhp = e.hp; e.px = e.x; e.pz = e.z; this.ents.push(e); return e; }
-  home(h) { h.x = h.px = (h.team ? 1 : -1) * (MAP.fountain - 1); h.z = h.pz = (h.slot - 1) * 2.4; }
+  home(h) { if (this.demo) { const at = h.dummy ? DEMO.dummy : DEMO.hero; h.x = h.px = at; h.z = h.pz = laneZ(0, at); return; } h.x = h.px = (h.team ? 1 : -1) * (MAP.fountain - 1); h.z = h.pz = (h.slot - 1) * 2.4; }
   fx(t, o) { this.events.push(Object.assign({ e: t }, o)); }
   after(t, f) { this.timers.push({ t, f }); }
 
@@ -124,6 +127,7 @@ class Game {
     }
     const suit = e.hp > 0 && e.hp < e.mhp * .4 && !(e.suitT > this.t) ? this.pas(e, 'suit', [180, 280, 380]) : 0; if (suit) { e.suitT = this.t + this.pas(e, 'suit', [40, 34, 28]); e.shield = Math.max(e.shield, suit + .06 * e.mhp); e.shieldT = 4; e.onShield = null; this.fx('ring', { x: e.x, z: e.z, r: 3, c: 0xbfe9e4 }); }
     if (own && own.kind === 'hero' && e.kind === 'hero' && (kind === 'atk' || kind === 'abl')) { const q = this.pas(own, 'count', [.2, .32, .44]); if (q) { this.buff(own, 'as2', q, 2.5); this.buff(own, 'haste', this.pas(own, 'count', [.08, .12, .16]), 2.5); } }
+    if (e.dummy) e.hp = Math.max(1, e.hp); // a training dummy never falls
     if (e.hp <= 0 && !e.dead) this.kill(e, own);
     if (kind !== 'tie') { const k = this.has(e, 'tied'); if (k && e.knot) for (const o of e.knot) if (o !== e && !o.dead && o.knot === e.knot && this.has(o, 'tied') && dist(o, e) < 14) this.dmg(src, o, real * k, 'tie'); }
     return real;
@@ -307,8 +311,8 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (this.over) { this.runFx(); return; }
     if ((this.visT = (this.visT || 0) - DT) <= 0) { this.visT = .2; this.vision(); }
     for (const k of [0, 1]) if (this.lamp[k] > 0) this.lamp[k] -= DT;
-    this.waveT -= DT; if (this.waveT <= 0) { this.waveT = 26; this.spawnWave(); }
-    this.neutrals(); this.lamps(); for (const h of this.heroes) this.orders(h);
+    if (this.demo) this.demoTick(); else { this.waveT -= DT; if (this.waveT <= 0) { this.waveT = 26; this.spawnWave(); } this.neutrals(); }
+    this.lamps(); for (const h of this.heroes) this.orders(h);
     this.flip = !this.flip; for (const e of this.flip ? this.ents.slice() : this.ents.slice().reverse()) { // alternate order so neither side acts first
       if (this.over) break;
       if (e.dead) { if (e.kind === 'hero') { e.respawn -= DT; if (e.respawn <= 0) this.revive(e); } continue; }
@@ -318,6 +322,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
       if (e.dash) { this.runDash(e); continue; }
       const stun = this.has(e, 'stun');
       if (stun) continue;
+      if (e.dummy || this.demo && (e.kind === 'tower' || e.kind === 'core')) continue; // demo: the dummy and the towers never act
       if (e.wind > 0) { e.wind -= DT; if (e.wind <= 0) this.land(e); }
       if (e.kind === 'hero') this.hero(e); else if (e.kind === 'creep') this.creep(e); else if (e.kind === 'neutral') this.neutral(e); else this.turret(e);
       if (e.ms) this.settle(e);
@@ -375,11 +380,12 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
   spawnWave() {
     const w = this.wave++, g = 1 + w * .055 + Math.max(0, w - 16) * .07; this.fx('wave', { n: w });
     for (const team of [0, 1]) for (const lane of [0, 1]) { const d = team ? 1 : -1, ty = ['hauler', 'hauler', 'hauler', 'slinger', 'slinger']; if (w % 3 === 2) ty.push('ram'); if (w > 18) ty.push('ram', 'hauler');
-      ty.forEach((type, i) => { const B = { hauler: [380, 17, 1.8, 24, 38, 16], slinger: [240, 25, 7, 20, 34, 0], ram: [820, 38, 2.4, 52, 70, 30] }[type]; const L = this.lamp[team] > 0 ? 1.25 : 1; this.add({ kind: 'creep', type, team, lane, x: d * (HALF + i * .5), z: laneZ(lane, HALF) + (i % 3 - 1) * 1.1, r: type === 'ram' ? .95 : .6, hp: B[0] * g * L, ad: B[1] * g * L, range: B[2], as: type === 'ram' ? .6 : .85, gold: B[3], xp: B[4], armor: B[5], ms: 4.4, lookT: i * .07 }); }); }
+      ty.forEach((type, i) => { const L = this.lamp[team] > 0 ? 1.25 : 1; this.add({ ...this.creepStats(type, g * L), kind: 'creep', type, team, lane, x: d * (HALF + i * .5), z: laneZ(lane, HALF) + (i % 3 - 1) * 1.1, lookT: i * .07 }); }); }
   }
   creep(e) {
     const dir = e.team ? -1 : 1;
-    if ((e.lookT -= DT) <= 0) { e.lookT = .35; const t = e.target; if (!t || t.dead || dist(e, t) > 9.5 || t.kind !== 'creep' || !this.canSee(e, t)) e.target = this.nearest(e, 7.5, o => o.kind === 'creep' || o.kind === 'summon') || this.nearest(e, 7.5, o => (o.kind === 'tower' || o.kind === 'core') && !this.locked(o)) || this.nearest(e, 6, o => o.kind === 'hero' && !this.reedy(e, o)); }
+    if (this.demo) { e.target = this.player.dead || this.reedy(e, this.player) ? null : this.player; if (!e.target) return; }
+    else if ((e.lookT -= DT) <= 0) { e.lookT = .35; const t = e.target; if (!t || t.dead || dist(e, t) > 9.5 || t.kind !== 'creep' || !this.canSee(e, t)) e.target = this.nearest(e, 7.5, o => o.kind === 'creep' || o.kind === 'summon') || this.nearest(e, 7.5, o => (o.kind === 'tower' || o.kind === 'core') && !this.locked(o)) || this.nearest(e, 6, o => o.kind === 'hero' && !this.reedy(e, o)); }
     if (e.wind > 0) return; const t = e.target;
     if (t && !t.dead) { if (this.inRange(e, t)) { this.swing(e, t); return; } if (!this.has(e, 'root')) this.step(e, t.x, t.z, this.speed(e), 0); return; }
     if (this.has(e, 'root')) return;
@@ -407,6 +413,37 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (t) this.swing(e, t);
   }
   revive(h) { h.dead = false; this.stats(h); h.hp = h.mhp; if (h.D.mana) h.mana = h.mm; h.cmd = { t: 'stop' }; h.target = null; h.atk = null; this.home(h); this.fx('revive', { id: h.id, x: h.x, z: h.z }); }
+
+  /* ---- demo: try one hero against a dummy or random waves ---- */
+  demoSetup() {
+    const h = this.player; h.queue = []; h.gold = 30000; h.auto = true; this.home(h);
+    if (this.demo === 'dummy') { // counts as an enemy hero, so every ability works on it
+      const d = this.add({ pk: {}, kind: 'hero', dummy: true, hero: 'dummy', D: DUMMY, team: 1, slot: 0, x: 0, z: 0, r: 1, hp: 1, ad: 0, as: 1, range: 0, armor: 0, ms: 0 });
+      Object.assign(d, { lvl: 1, xp: 0, gold: 0, items: [], abl: [0, 0, 0, 0], cd: [0, 0, 0, 0], pts: 0, k: 0, d: 0, a: 0, cs: 0, dealt: 0, hitBy: {}, bot: false, streak: 0, wards: 0, wardT: WARD.every, lane: 0, cmd: { t: 'stop' }, queue: [], inb: [], ls: 0, cdr: 0, atkN: 0 });
+      this.stats(d); d.hp = d.mhp; this.home(d); this.heroes.push(d);
+    }
+    this.demoLevel(5);
+  }
+  demoLevel(n) { // any level from 1 to 12, points spent for you
+    const h = this.player; Object.assign(h, { lvl: 1, xp: 0, pts: 1, abl: [0, 0, 0, 0], cd: [0, 0, 0, 0] });
+    while (h.lvl < Math.min(12, n)) { h.lvl++; h.pts++; }
+    this.levelBot(h); this.demoReset();
+  }
+  demoReset() { // full health and mana, nothing on cooldown
+    const h = this.player; h.cd = [0, 0, 0, 0]; this.stats(h); if (!h.dead) { h.hp = h.mhp; if (h.D.mana) h.mana = h.mm; } h.wards = WARD.max;
+  }
+  demoTick() {
+    const h = this.player; h.gold = 30000; if (h.dead) { h.respawn = Math.min(h.respawn, 3); for (const e of this.ents) if (e.kind === 'creep' && !e.dead) { e.dead = true; e.deadT = this.t; } } // no waiting for you where you come back
+    if (this.demo === 'dummy') { const d = this.heroes[1]; if (this.t - (d.hurtT || -9) > 3 && !d.dash) { d.hp = d.mhp; d.buffs = []; this.home(d); } return; }
+    if (this.ents.some(e => e.kind === 'creep' && !e.dead)) { this.waveT = 3; return; }
+    if ((this.waveT -= DT) <= 0) this.demoWave();
+  }
+  demoWave() { // a random mix, tougher as you level
+    const n = (a, b) => a + Math.floor(this.rnd() * (b - a + 1)), list = [...Array(n(2, 5)).fill('hauler'), ...Array(n(1, 3)).fill('slinger'), ...Array(n(0, 1)).fill('ram')], g = 1 + (this.player.lvl - 1) * .12;
+    this.fx('wave', { n: this.wave++ });
+    list.forEach((type, i) => { const x = DEMO.wave + i % 2; const c = this.creepStats(type, g); c.ad *= .6; this.add({ ...c, kind: 'creep', type, team: 1, lane: 0, x, z: laneZ(0, x) + (i % 3 - 1) * 1.4, lookT: 0 }); });
+  }
+  creepStats(type, g) { const B = { hauler: [380, 17, 1.8, 24, 38, 16], slinger: [240, 25, 7, 20, 34, 0], ram: [820, 38, 2.4, 52, 70, 30] }[type]; return { r: type === 'ram' ? .95 : .6, hp: B[0] * g, ad: B[1] * g, range: B[2], as: type === 'ram' ? .6 : .85, gold: B[3], xp: B[4], armor: B[5], ms: 4.4 }; }
 
   /* ---- heroes ---- */
   hero(h) {
