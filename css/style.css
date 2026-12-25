@@ -168,3 +168,4 @@ html.rot{overflow:hidden}html.rot body{position:fixed;left:0;top:0;right:auto;bo
 @media(max-width:480px),(max-height:480px){.panel>*,#sides,.card>*{zoom:.8}.card{padding:13px 16px;gap:10px;width:min(700px,94%);max-height:94%}.card.slim{width:min(400px,94%)}#pick h1{zoom:.85}}
 @media(max-height:480px) and (orientation:landscape){#pick{grid-template-columns:1fr minmax(340px,44%)}#pDesc{max-height:clamp(3.8em,calc(125*var(--vh,1vh) - 285px),7.6em)}}
 @media(max-width:480px),(max-height:480px){#hint{font-size:13px}#say{font-size:17px}}
+@media(max-width:480px),(max-height:480px){#pDesc,#roster{max-width:none}}
