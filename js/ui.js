@@ -23,7 +23,8 @@
   function guideSheet(id, back) { // every hero, or the six in this match
     const ids = G ? G.heroes.map(h => h.hero) : HERO_IDS; sheet(`<div class="head"><h2>Hero guide</h2>${back ? '<button class="link" data-back="1">Back to the story</button>' : ''}<button class="x" aria-label="Close">×</button></div><div class="tabs">${ids.map((h, i) => `<button data-h="${h}" class="${h === id ? 'on' : ''} ${G ? 't' + G.heroes[i].team : ''}" aria-label="${HEROES[h].name}"><img src="${View.faces[h]}" alt=""></button>`).join('')}</div>${guideHtml(id, G && G.heroes.find(h => h.hero === id && h.team === G.player.team))}<p class="note">Bigger numbers come with each ability level. Every hero also jumps in health and damage at levels ${SPIKES.join(', ')}.</p>`, false, d => { if (d.back) back(); else if (d.h) guideSheet(d.h, back); }); card.scrollTop = 0;
   }
-  function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); View.showHero(id); why(); if (link) { if (ready && taken() === id) ready = false; tell(); } lobby(); }
+  function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); stageHero(id); why(); if (link) { if (ready && taken() === id) ready = false; tell(); } lobby(); }
+  function stageHero(id) { if (!Models.waiting(id)) return View.showHero(id); View.hideHero(); Models.need(id).then(() => { if (hero === id) View.showHero(id); }); }
   const why = () => { $('why').textContent = STORY[hero][SIDES[side].id]; };
   function setSide(s) { side = s; store.set('side', s); body.classList.toggle('dark-side', s === 1); for (const b of $('sides').querySelectorAll('button')) { b.classList.toggle('on', +b.dataset.s === s); b.setAttribute('aria-pressed', +b.dataset.s === s); } View.setSide(s); why(); }
   function showAb(i) { $('pDesc').innerHTML = abilityText(hero, i); [...$('pAb').children].forEach((b, k) => b.classList.toggle('on', k === i)); }
@@ -40,6 +41,7 @@
   function startMatch(m, slot) { // slot: which of the side's heroes is yours; 1 is the friend who joined
     G = new Game({ teams: m.teams, player: { team: m.side, slot: 0 }, friend: link ? { team: m.side, slot: 1 } : null, diff: m.diff, seed: m.seed }); const i = m.side * 3; if (link) { G.player = G.heroes[i + slot]; net = Lockstep(G, i + slot, i + 1 - slot, d => link.send(d)); } const p = G.player; hero = p.hero; want = 'stop'; stall = 0; told = false; opened = false;
     if (link) { const f = G.heroes[i + 1 - slot]; G.friend = f.id; G.friendName = pal || f.D.name.split(' ')[0]; }
+    for (const h of G.heroes) Models.need(h.hero); // the planning minute covers the download
     Turn.set(true);
     View.start(G); View.resize(); body.classList.remove('at-pick'); $('pick').hidden = true; $('hud').hidden = false; $('feed').innerHTML = ''; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350);
   }
@@ -152,7 +154,7 @@
   function foeCard() {
     const p = G.player, on = p.cmd.t === 'attack' ? p.cmd.on : null, e = [p.focus, on].find(e => e && e.kind === 'hero' && e.team !== p.team), show = !!e && !e.dead && !!e.vis[p.team] && !G.over;
     $('foe').hidden = !show; $('hud').classList.toggle('foeOn', show); if (!show) return;
-    $('fImg').src !== View.faces[e.hero] && ($('fImg').src = View.faces[e.hero]); set($('fName'), `${e.D.name}, level ${e.lvl}`);
+    $('fImg').getAttribute('src') !== View.faces[e.hero] && ($('fImg').src = View.faces[e.hero]); set($('fName'), `${e.D.name}, level ${e.lvl}`);
     $('fHp').firstChild.style.transform = `scaleX(${e.hp / e.mhp})`; set($('fHp').lastChild, `${Math.ceil(e.hp)} / ${Math.round(e.mhp)}`); $('fMp').firstChild.style.transform = `scaleX(${e.mana / e.mm})`; set($('fMp').lastChild, `${Math.floor(e.mana)} / ${Math.round(e.mm)} mana`);
     const k = e.id + ':' + e.items.join(); if (k !== foeKey) { foeKey = k; $('fItems').innerHTML = Array.from({ length: 6 }, (_, i) => `<i ${e.items[i] ? `data-n="${ITEMS[e.items[i]].n}" aria-label="${ITEMS[e.items[i]].n}"` : ''}>${e.items[i] ? ITEM_ICON[e.items[i]] : ''}</i>`).join(''); }
   }
@@ -295,7 +297,7 @@
   picker.addEventListener('change', async () => { const f = picker.files[0]; if (!f) return; tried = 'Reading the file…'; trySheet(); buf = await f.arrayBuffer(); turned = 0; tryIt(); });
 
   async function boot() {
-    await Models.boot(); try { View.init(gl, over, mini); } catch (err) { console.error(err); $('load').lastChild.textContent = 'This browser could not start 3D graphics.'; return; }
+    await Models.need(hero); try { View.init(gl, over, mini); } catch (err) { console.error(err); $('load').lastChild.textContent = 'This browser could not start 3D graphics.'; return; }
     if (matchMedia('(pointer:fine)').matches && !matchMedia('(pointer:coarse)').matches) mode('mouse'); View.setQuality(gfx);
     View.zoom = store.get('zoom', 1); $('menuBtn').innerHTML = UI.menu; $('zoomBtn').innerHTML = UI.zoom; $('shopBtn').firstChild.innerHTML = UI.bag; atk.innerHTML = UI.hit; $('rec').innerHTML = UI.home; wardBtn.firstChild.innerHTML = UI.ward; $('roster').innerHTML = HERO_IDS.map(id => `<button data-h="${id}" aria-label="${HEROES[id].name}"><img src="${View.faces[id]}" alt=""></button>`).join('');
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });

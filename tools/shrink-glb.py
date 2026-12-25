@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Make a Meshy "merged animations" .glb small enough for a phone.
 
-  python3 tools/shrink-glb.py in.glb models/bram.glb --trim Left_Slash=0.4:1.1 --drop Walking --glow
+  python3 tools/shrink-glb.py in.glb bram.glb --trim Left_Slash=0.4:1.1 --drop Walking --glow
 
 If Meshy gave one file per animation, pull the clips together with --add, and if there is no idle,
 stand the hero still on one frame of another clip. --turn fixes a clip that faces sideways:
 
-  python3 tools/shrink-glb.py walk.glb models/tull.glb --add attack.glb --add cast.glb --idle Heavy_Hammer_Swing:0 --flat
+  python3 tools/shrink-glb.py walk.glb tull.glb --add attack.glb --add cast.glb --idle Heavy_Hammer_Swing:0 --flat
+
+Then pack the result for download with tools/pack-glb.py.
 
 Shrinks the texture to a JPEG, drops unused clips, cuts a long clip down to one move, and with --glow
 makes the hot orange and red parts of the texture light up by themselves. --flat drops the normal

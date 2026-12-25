@@ -1,24 +1,25 @@
-/* Hero models from files. To add one: put bram.glb in models/ and add a line to CUSTOM, for example
-     bram: { file: 'models/bram.glb' }
+/* Hero models from files. To add one: pack bram.glb with tools/pack-glb.py into models/ and add a line to CUSTOM, for example
+     bram: { file: 'models/bram.glb.gz' }
    Optional: turn (degrees, if it faces the wrong way), size (1 = same height as the built-in hero), clips: { run: 'its name' }.
+   Each model is downloaded only when its hero is first shown or played. Portraits are the pictures in faces/.
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
-  bram: { file: 'models/bram.glb', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
-  tull: { file: 'models/tull.glb', size: 1.15, bright: 1.7 },
-  ebba: { file: 'models/ebba.glb', size: 1.15, bright: 1.2 },
-  gant: { file: 'models/gant.glb', size: 1.15, bright: 1.6, clips: { cast: 'Charged_Ground_Slam' } },
-  ines: { file: 'models/ines.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
-  vesper: { file: 'models/vesper.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Double_Combo_Attack', cast: 'mage_soell_cast_1' } },
-  pell: { file: 'models/pell.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'Charged_Ground_Slam' } },
-  hob: { file: 'models/hob.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'mage_soell_cast' } },
-  sabla: { file: 'models/sabla.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_1' } },
-  tamsin: { file: 'models/tamsin.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
-  edrik: { file: 'models/edrik.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Left_Slash', cast: 'Charged_Spell_Cast' } },
-  orla: { file: 'models/orla.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_2' } },
-  nerys: { file: 'models/nerys.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'mage_soell_cast' } },
-  jory: { file: 'models/jory.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'Charged_Spell_Cast' } },
-  magnus: { file: 'models/magnus.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
-  oda: { file: 'models/oda.glb', size: 1.15, bright: 1.4, clips: { attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast' } },
+  bram: { file: 'models/bram.glb.gz', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
+  tull: { file: 'models/tull.glb.gz', size: 1.15, bright: 1.7 },
+  ebba: { file: 'models/ebba.glb.gz', size: 1.15, bright: 1.2 },
+  gant: { file: 'models/gant.glb.gz', size: 1.15, bright: 1.6, clips: { cast: 'Charged_Ground_Slam' } },
+  ines: { file: 'models/ines.glb.gz', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
+  vesper: { file: 'models/vesper.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Double_Combo_Attack', cast: 'mage_soell_cast_1' } },
+  pell: { file: 'models/pell.glb.gz', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'Charged_Ground_Slam' } },
+  hob: { file: 'models/hob.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'mage_soell_cast' } },
+  sabla: { file: 'models/sabla.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_1' } },
+  tamsin: { file: 'models/tamsin.glb.gz', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
+  edrik: { file: 'models/edrik.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Left_Slash', cast: 'Charged_Spell_Cast' } },
+  orla: { file: 'models/orla.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_2' } },
+  nerys: { file: 'models/nerys.glb.gz', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'mage_soell_cast' } },
+  jory: { file: 'models/jory.glb.gz', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'Charged_Spell_Cast' } },
+  magnus: { file: 'models/magnus.glb.gz', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
+  oda: { file: 'models/oda.glb.gz', size: 1.15, bright: 1.4, clips: { attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast' } },
 };
 const Models = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
@@ -53,6 +54,12 @@ const Models = (() => {
     const s = Math.sin(a.walk), stiff = !A.run && a.moving; u.turn.position.y = stiff ? Math.abs(Math.cos(a.walk)) * .16 : A.idle ? 0 : Math.sin(a.t * 2) * .015; u.turn.rotation.z = stiff ? s * .07 : 0; g.children[0].rotation.x = (stiff ? .12 : 0) + (A.attack ? 0 : a.atk * .38) - (A.cast ? 0 : a.cast * .22);
   }
   const drop = id => { delete ready[id]; };
-  async function boot() { const l = Object.entries(CUSTOM).filter(([id]) => HEROES[id]); await Promise.all(l.map(async ([id, o]) => { try { const r = await fetch(o.file); if (!r.ok) throw Error(r.status); await load(id, await r.arrayBuffer(), o); } catch (e) { console.warn('Using the built-in ' + id + ':', e.message || e); } })); }
-  return { has: id => !!ready[id], make, pose, load, drop, boot, forSkin, set env(t) { env = t; } };
+  async function unzip(r) { // the files are gzipped; some servers already undo that on the way
+    const buf = await r.arrayBuffer(), head = new Uint8Array(buf, 0, 2); if (head[0] !== 0x1f || head[1] !== 0x8b) return buf;
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  const asked = {}, done = {}; // one download per hero, when first wanted
+  const need = id => asked[id] || (asked[id] = (async () => { const o = CUSTOM[id]; try { if (o && !ready[id]) { const r = await fetch(o.file); if (!r.ok) throw Error(r.status); await load(id, await unzip(r), o); } done[id] = true; } catch (e) { delete asked[id]; console.warn('Using the built-in ' + id + ':', e.message || e); } })());
+  const waiting = id => !!CUSTOM[id] && !ready[id] && !done[id];
+  return { has: id => !!ready[id], make, pose, load, drop, need, waiting, forSkin, set env(t) { env = t; } };
 })();
