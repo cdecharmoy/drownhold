@@ -97,9 +97,9 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 @media(max-height:480px) and (orientation:landscape){#zoomBtn{left:168px}}
 @media(orientation:portrait) and (max-width:700px){#zoomBtn{left:154px;top:58px}}
 
-#ward{position:absolute;left:72px;bottom:14px;width:48px;height:48px;border-radius:50%;background:var(--ink);padding:11px;color:#ffe08a}#ward.no{opacity:.6;color:#a9b3ae}#ward .ic{display:block}#ward b{position:absolute;right:-5px;top:-5px;min-width:22px;height:22px;border-radius:11px;background:var(--cream);color:var(--ink);font-size:15px;line-height:22px;text-align:center}#ward i{position:absolute;left:8px;right:8px;bottom:-7px;height:4px;border-radius:2px;background:#ffe08a;transform-origin:left}
-.mouse #ward{left:auto;right:78px;bottom:18px}
-@media(orientation:portrait) and (max-width:700px){#ward{bottom:22px}}
+#ward{position:absolute;right:120px;bottom:166px;width:48px;height:48px;border-radius:50%;background:var(--ink);padding:11px;color:#ffe08a}#ward.no{opacity:.6;color:#a9b3ae}#ward .ic{display:block}#ward b{position:absolute;right:-5px;top:-5px;min-width:22px;height:22px;border-radius:11px;background:var(--cream);color:var(--ink);font-size:15px;line-height:22px;text-align:center}#ward i{position:absolute;left:8px;right:8px;bottom:-7px;height:4px;border-radius:2px;background:#ffe08a;transform-origin:left}
+.mouse #ward{right:78px;bottom:18px}
+@media(orientation:portrait) and (max-width:700px){.touch #ward{right:110px;bottom:172px}}
 
 /* strategy */
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.plans button{min-height:54px;border-radius:6px;background:var(--sand);font:400 20px/1.1 var(--s)}.plans .on{background:var(--sun);color:var(--ink)}
@@ -135,6 +135,6 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 /* your two allies: a small face and a thin health bar, under the map. Your friend has a green ring. */
 #allies{position:absolute;left:10px;top:126px;display:flex;gap:6px;pointer-events:none}#allies>div{display:grid;gap:2px;justify-items:center;width:32px}#allies img{width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #d9d2bd;box-sizing:border-box}#allies span{width:100%;display:grid;gap:2px}#allies b,#allies i.m{display:none}#allies i{display:block;height:4px;background:#000b;border-radius:2px;overflow:hidden}#allies u{display:block;height:100%;background:#d9d2bd}
 #allies .friend img{border-color:#4cff6a}#allies .friend i.h u{background:#4cff6a}#allies>div.dead img{opacity:.4}#allies>div.dead b{display:block;font-size:11px;line-height:1;white-space:nowrap}
-@media(max-height:480px) and (orientation:landscape){#allies{top:108px}}
+@media(max-height:480px) and (orientation:landscape){#allies{top:108px}.touch #feed{right:auto;left:10px;top:170px;align-items:flex-start}}
 @media(orientation:portrait) and (max-width:700px){#allies{left:8px;top:214px}}
 html.rot{overflow:hidden}html.rot body{position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;transform-origin:0 0;overflow:hidden}
