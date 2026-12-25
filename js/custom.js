@@ -4,6 +4,7 @@
    Each model is downloaded only when its hero is first shown or played. Portraits are the pictures in faces/.
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
+  torv: { file: 'models/torv.z.glb', size: 1.2, bright: 1.5, clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Punch_Combo|baselayer', cast: 'Armature|Charged_Ground_Slam|baselayer' } },
   // the generator left her bow out, so it is built in code (bow: the hand that holds it)
   eira: { file: 'models/eira.z.glb', size: 1.15, bright: 1.2, bow: 'LeftHand', clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Archery_Shot|baselayer', cast: 'Armature|mage_soell_cast|baselayer' } },
   bram: { file: 'models/bram.z.glb', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
