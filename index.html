@@ -8,23 +8,44 @@
 <link rel="stylesheet" href="css/style.css">
 </head><body class="touch at-pick">
 <canvas id="gl"></canvas><div id="vig"></div><canvas id="over"></canvas>
-<div id="load"><svg viewBox="0 0 800 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="610" cy="128" r="30" fill="#f1e9cf"/><path transform="translate(0 88) scale(1 .6)" fill="#0c1516" d="M0 220V160h40v-26h12v-22l14-16 14 16v22h12v26h60v-48h10v-20h8v-24l8-18 8 18v24h8v20h10v48h50v-30h70v-20l18-16 18 16v20h20v-64h14v-14h6v-20l5-22 5 22v20h6v14h14v64h40v34h30v-52h16v-18h24v18h16v52h62v-40h12v-18l15-20 15 20v18h12v40h80v-24h50V220z"/><path transform="translate(0 88) scale(1 .6)" stroke="#dba93a" stroke-width="4" d="M189 92v8M354 80v9M520 126v7M70 122v8" fill="none"/></svg><b>Drownhold</b><em><i></i></em><span>Raising the causeways</span></div>
+<div id="load"><svg viewBox="0 0 800 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="610" cy="128" r="30" fill="#f1e9cf"/><path transform="translate(0 88) scale(1 .6)" fill="#0c1516" d="M0 220V160h40v-26h12v-22l14-16 14 16v22h12v26h60v-48h10v-20h8v-24l8-18 8 18v24h8v20h10v48h50v-30h70v-20l18-16 18 16v20h20v-64h14v-14h6v-20l5-22 5 22v20h6v14h14v64h40v34h30v-52h16v-18h24v18h16v52h62v-40h12v-18l15-20 15 20v18h12v40h80v-24h50V220z"/><path transform="translate(0 88) scale(1 .6)" stroke="#dba93a" stroke-width="4" d="M189 92v8M354 80v9M520 126v7M70 122v8" fill="none"/></svg><b>Drownhold</b><em><i></i></em><span>Raising the causeways</span><p id="loadTip"></p></div>
 
-<main id="pick">
-  <h1>Drownhold</h1>
-  <div id="sides"><p id="why"></p><div role="group" aria-label="Side"><button data-s="0"><b>The Sluice</b>Light side</button><button data-s="1"><b>The Drowned</b>Dark side</button></div></div>
-  <section class="panel">
-    <div class="who"><h2 id="pName"></h2><p id="pRole"></p></div>
-    <p id="pBlurb"></p>
-    <div id="pAb" class="abrow"></div><p id="pDesc"></p>
+<main id="menu" hidden>
+  <h1>Drownhold</h1><p class="tag">The fall of the Grand Sluice</p>
+  <div id="menuStage"></div>
+  <p id="featured"></p>
+  <nav>
+    <button id="goPick" class="main">Play</button>
+    <button id="friendBtn" hidden>Play with a friend</button>
+    <button id="heroesBtn">Heroes</button><button id="storyBtn">The story</button><button id="howBtn">How to play</button>
+  </nav>
+</main>
+
+<main id="pick" hidden>
+  <header id="bar">
+    <button id="back" aria-label="Back to the home screen">‹</button>
+    <div id="usSlots" class="slots" aria-label="Your team"></div>
+    <div id="sides" role="group" aria-label="Side"><button data-s="0"><b>The Sluice</b>Light side</button><button data-s="1"><b>The Drowned</b>Dark side</button></div>
+    <div id="foeSlots" class="slots" aria-label="Enemy team"></div>
+  </header>
+  <section class="lib">
     <p id="note" hidden></p>
     <input id="nm" maxlength="12" placeholder="Your name (shown to your friend)" aria-label="Your name" autocomplete="off" hidden>
     <div id="roster"></div>
-    <div class="go"><div id="diff" class="seg" role="group" aria-label="Bot difficulty"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button></div>
-    <button id="play" class="main">Start match</button></div>
-    <div class="links"><button id="friendBtn" class="link" hidden>Play with a friend</button><button id="storyBtn" class="link">The story</button><button id="guideBtn" class="link">Hero guide</button><button id="howBtn" class="link">How to play</button><button id="tryBtn" class="link">Try a model</button></div>
+    <div class="libfoot"><div id="diff" class="seg" role="group" aria-label="Bot difficulty"><button data-d="0">Easy</button><button data-d="1">Normal</button><button data-d="2">Hard</button></div>
+    <button id="guideBtn" class="link">Hero guide</button><button id="tryBtn" class="link">Try a model</button></div>
+  </section>
+  <section class="hero">
+    <div class="who"><h2 id="pName"></h2><p id="pRole"></p></div>
+    <p id="pBlurb"></p>
+    <div id="stageArea"></div>
+    <p id="why"></p>
+    <div id="pAb" class="abrow"></div><p id="pDesc"></p>
+    <button id="play" class="main">Lock in</button>
   </section>
 </main>
+
+<div id="vs" hidden role="status"></div>
 
 <div id="hud" hidden>
   <canvas id="mini" width="300" height="186" aria-label="Map"></canvas>
