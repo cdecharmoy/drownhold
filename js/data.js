@@ -292,6 +292,21 @@ const HEROES = {
       { n: 'Earthbound Blade', d: L => `Stab a sword into the ground and run: your path is marked for ${[3, 3.5, 4][L]}s. Then swords burst from the whole path for ${[300, 400, 500][L]}% of your attack damage.`, type: 'self', r: 3, mp: [90, 105, 120], cd: [80, 68, 56], ai: { k: 'near', r: 6, ult: 1 },
         cast(s, h, L) { const t = [3, 3.5, 4][L]; h.trail = { t, L, pts: [[h.x, h.z]] }; s.buff(h, 'haste', .25, t); s.fx('stab', { id: h.id, x: h.x, z: h.z, t }); } },
     ] },
+  eira: {
+    tip: 'Keep enemy heroes at a distance and Still Air makes every arrow hit harder. When one rushes you, blow them back with Winter\'s Breath.',
+    name: 'Eira Hollowfrost', title: 'the Winter Warden', role: 'Marksman', hard: 1, mana: [240, 20, 4, .3],
+    blurb: 'Walked the frozen reservoir alone for nine winters. Her arrows carry the cold with them.',
+    hp: 505, hpL: 66, ad: 50, adL: 4.1, as: .8, range: 8, ms: 6.3, armor: 16, armorL: 2.4, regen: 3, scale: 1,
+    ab: [
+      { n: 'Rimefletch', d: L => `For 5s her arrows are frozen: each deals ${[14, 24, 34][L]} extra damage and slows by ${[20, 28, 36][L]}%.`, type: 'self', r: 3, mp: [40, 45, 50], cd: [11, 10, 9], ai: { k: 'steroid' },
+        cast(s, h, L) { s.buff(h, 'rime', L + 1, 5); s.fx('ring', { x: h.x, z: h.z, r: 2.2, c: 0x9fe6ff }); } },
+      { n: "Winter's Breath", d: L => `A freezing gust for ${[55, 90, 125][L]} damage. It throws enemies back and heroes cannot use abilities for ${[1.4, 1.8, 2.2][L]}s.`, type: 'dir', range: 6.5, w: 3.6, mp: [65, 70, 75], cd: [15, 13.5, 12], ai: { k: 'near', r: 6 },
+        cast(s, h, L, a) { s.fx('cone', { x: h.x, z: h.z, dx: a.dx, dz: a.dz, r: 6.5, c: 0xbfeeff }); s.cone(h, a, 6.5, 70, e => { s.dmg(h, e, [55, 90, 125][L] + .35 * h.bad + .4 * h.ap, 'abl'); s.buff(e, 'hush', 1, [1.4, 1.8, 2.2][L]); const dx = e.x - h.x, dz = e.z - h.z, d = Math.hypot(dx, dz) || 1; s.knock(e, dx / d, dz / d, 3.5, .25); }); } },
+      { n: 'Still Air', p: 'still', d: L => `While no enemy hero is close to her, her attacks hit ${[12, 20, 28][L]}% harder.`, type: 'passive', cd: [0, 0, 0], ai: {} },
+      { n: 'Hail of Needles', d: L => `Loose four waves of ice arrows in a wide fan. Each wave deals ${[75, 115, 155][L]} damage and slows by 30%.`, type: 'dir', range: 12, w: 6, mp: [90, 105, 120], cd: [72, 61, 50], ai: { k: 'line', range: 10, speed: 30, ult: 1 },
+        cast(s, h, L, a) { const base = Math.atan2(a.dz, a.dx); for (let w = 0; w < 4; w++) s.after(w * .3 + .05, () => { if (h.dead) return; const seen = new Set(), v = [75, 115, 155][L] + .3 * h.bad + .25 * h.ap;
+          for (let i = -2; i <= 2; i++) { const q = base + i * .14 + (w % 2 ? .07 : 0); s.proj({ src: h, x: h.x, z: h.z, dx: Math.cos(q), dz: Math.sin(q), speed: 30, range: 12, r: .6, kind: 'needle', pierce: 1, hit: e => { if (seen.has(e.id)) return; seen.add(e.id); s.dmg(h, e, v, 'abl'); s.buff(e, 'slow', .3, 1.2); } }); } }); } },
+    ] },
 };
 const HERO_IDS = ['bram', 'edrik', 'orla']; HERO_IDS.push(...Object.keys(HEROES).filter(h => !HERO_IDS.includes(h))); // mages first
 
@@ -337,6 +352,7 @@ const PLANS = (() => {
     ebba: { std: P('coffer anchor hammer coffer siphon', [0, 2, 1], 'Shoves, blocks and still hits hard enough to be noticed.', 'Slow to finish anyone who runs.'), dmg: P('hammer siphon hammer anchor trowel', [0, 2, 1], 'The gate becomes a weapon, and the charge starts kills.', 'You go in first without the health for it. High Water has to be ready.'), tank: P('coffer coffer anchor coffer anchor', [2, 1, 0], 'The safest place on the map is behind you.', 'Harmless on your own. If your friends are weak, so are you.') },
     magnus: { std: P('trowel siphon coffer hammer trowel', [0, 2, 1], 'Coins pile up quickly, and there is some health to hide behind.', 'Short on escapes. Quick Count is all you have.'), dmg: P('trowel hammer trowel hammer siphon', [0, 2, 1], 'Final Demand on a hero covered in coins is a death sentence.', 'Anyone who jumps on you will usually win.'), tank: P('coffer siphon coffer anchor trowel', [1, 2, 0], 'Holds a causeway with toll lines and survives an ambush.', 'Coins stack slowly, so the Demand is a small bill.') },
     jewel: { std: P('siphon hammer coffer trowel hammer', [0, 1, 2], 'Heals on every cut, with health to stay in the fight.', 'Has to reach people. Roots and slows hurt.'), dmg: P('hammer trowel hammer trowel siphon', [0, 2, 1], 'Third cuts and the sword path finish almost anyone.', 'Very thin. A missed ultimate leaves you exposed.'), tank: P('coffer siphon anchor coffer hammer', [1, 0, 2], 'Heals so much that he is hard to put down.', 'Loses the sudden kills.') },
+    eira: { std: P('trowel siphon coffer hammer trowel', [0, 2, 1], 'Steady frozen arrows, with some health for later.', 'Fragile until the plate arrives.'), dmg: P('trowel hammer trowel hammer siphon', [0, 2, 1], 'Picks heroes apart from a long way off.', 'Once someone reaches you, you only have one gust.'), tank: P('coffer siphon coffer anchor trowel', [1, 0, 2], 'Lives through a jump and keeps everyone slowed.', 'The arrows sting far less.') },
   };
   const PURE = { ap: 'level lens level baro level', ad: 'hammer trowel siphon hammer trowel' };
   for (const id in HEROPLANS) {
