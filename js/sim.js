@@ -242,7 +242,12 @@ class Game {
     if (h.D.mana) { h.amp = h.D.passive && h.D.passive.hunger ? 1 + .2 * h.mana / h.mm : 1; h.mana -= this.cost(h, i); }
     if (h.D.passive && h.D.passive.stoke) { h.amp = 1; if (h.heat >= 3) { h.heat = 0; h.amp = 1.3; this.fx('stoked', { id: h.id, x: h.x, z: h.z }); } else h.heat = (h.heat || 0) + 1; }
     const over = this.pas(h, 'over', [.1, .14, .18]); if (over) { this.buff(h, 'haste', over, 3); this.buff(h, 'splash', this.pas(h, 'over', [12, 22, 32]) + .25 * h.ap, 3); }
-    this.fx('cast', { id: h.id, i, x: h.x, z: h.z }); A.cast(this, h, L, a); return true;
+    this.fx('cast', { id: h.id, i, x: h.x, z: h.z }); this.tremor(h); A.cast(this, h, L, a); return true;
+  }
+
+  tremor(h) { // Torvald's passive: the ground answers every ability
+    const v = this.pas(h, 'tremor', [30, 50, 70]); if (!v) return; const t = this.pas(h, 'tremor', [.4, .55, .7]);
+    this.fx('boom', { x: h.x, z: h.z, r: 3, c: 0xb08a55 }); this.area(h.team, h.x, h.z, 3, e => { if (e.kind === 'tower' || e.kind === 'core') return; this.dmg(h, e, v + .15 * h.ap, 'abl'); this.buff(e, 'stun', 1, t); });
   }
 
   /* ---- shop ---- */

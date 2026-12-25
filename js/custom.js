@@ -4,6 +4,7 @@
    Each model is downloaded only when its hero is first shown or played. Portraits are the pictures in faces/.
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
+  torv: { file: 'models/torv.z.glb', size: 1.2, bright: 1.5, clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Punch_Combo|baselayer', cast: 'Armature|Charged_Ground_Slam|baselayer' } },
   // the generator left her quill out, so it is built in code, like Eira's bow
   morwen: { file: 'models/morwen.z.glb', size: 1.15, bright: 1.5, quill: 'RightHand', clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Heavy_Hammer_Swing|baselayer', cast: 'Armature|mage_soell_cast|baselayer' } },
   // the generator left her bow out, so it is built in code (bow: the hand that holds it)
