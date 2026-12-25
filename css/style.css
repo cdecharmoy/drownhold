@@ -198,3 +198,10 @@ html.rot{overflow:hidden}html.rot body{position:fixed;left:0;top:0;right:auto;bo
 .hero>#stageArea{grid-column:1;grid-row:1/-1}.who{grid-column:2;grid-row:1}.abrow{grid-column:2;grid-row:2;justify-content:flex-start}#pDesc{grid-column:2;grid-row:3;height:auto;min-height:0;font-size:12.5px}#play{grid-column:2;grid-row:4}
 .who h2{font-size:22px}.who p{font-size:12px}
 }
+@media(max-width:480px),(max-height:480px){#pDesc,#roster{max-width:none}}
+#stats{display:grid;gap:3px;flex:none;width:74px}#stats>div{display:flex;align-items:center;gap:3px;height:22px;padding:0 3px;border-radius:4px;background:#1c2729d0;font-size:13px;white-space:nowrap}#stats svg{width:13px;height:13px;flex:none;fill:#d9d2bd}#stats em{font-style:normal;color:#7ee06a}
+#me{width:352px}.mouse #me{left:calc(50% - 201px)}
+@media(max-width:1000px){.mouse #me{left:8px}}
+@media(max-height:480px) and (orientation:landscape){.touch #me{width:318px}}
+@media(max-width:760px) and (orientation:landscape){.touch #me{left:70px;transform:none}}
+@media(orientation:portrait) and (max-width:700px){.touch #me{width:236px}}
