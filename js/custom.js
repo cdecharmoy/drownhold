@@ -7,17 +7,18 @@ const CUSTOM = {
   tull: { file: 'models/tull.glb', size: 1.15, bright: 1.7 },
   ebba: { file: 'models/ebba.glb', size: 1.15, bright: 1.2 },
   gant: { file: 'models/gant.glb', size: 1.15, bright: 1.6, clips: { cast: 'Charged_Ground_Slam' } },
-  ines: { file: 'models/ines.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', cast: 'mage_soell_cast' } },
+  ines: { file: 'models/ines.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
   vesper: { file: 'models/vesper.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Double_Combo_Attack', cast: 'mage_soell_cast_1' } },
   pell: { file: 'models/pell.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'Charged_Ground_Slam' } },
   hob: { file: 'models/hob.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Heavy_Hammer_Swing', cast: 'mage_soell_cast' } },
   sabla: { file: 'models/sabla.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_1' } },
-  tamsin: { file: 'models/tamsin.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', cast: 'mage_soell_cast' } },
+  tamsin: { file: 'models/tamsin.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
   edrik: { file: 'models/edrik.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Left_Slash', cast: 'Charged_Spell_Cast' } },
   orla: { file: 'models/orla.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast_2' } },
   nerys: { file: 'models/nerys.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'mage_soell_cast' } },
   jory: { file: 'models/jory.glb', size: 1.15, bright: 1.2, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Thrust_Slash', cast: 'Charged_Spell_Cast' } },
-  magnus: { file: 'models/magnus.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', cast: 'mage_soell_cast' } },
+  magnus: { file: 'models/magnus.glb', size: 1.15, bright: 1.6, clips: { idle: 'Idle', run: 'Armature|running|baselayer', attack: 'Armature|Cowboy_Quick_Draw_Shooting|baselayer', cast: 'mage_soell_cast' } },
+  oda: { file: 'models/oda.glb', size: 1.15, bright: 1.4, clips: { attack: 'Right_Hand_Sword_Slash', cast: 'mage_soell_cast' } },
 };
 const Models = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', ready = {}, V = new THREE.Vector3(), skinned = {};
