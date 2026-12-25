@@ -210,3 +210,28 @@ html.rot{overflow:hidden}html.rot body{position:fixed;left:0;top:0;right:auto;bo
 #demo{position:absolute;top:0;left:50%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;background:var(--ink);border-radius:0 0 8px 8px;padding:4px 8px 6px;font-size:13px;white-space:nowrap;pointer-events:auto;z-index:3}#demo[hidden]{display:none}#demo p{margin:0;font-variant-numeric:tabular-nums}#demo div{display:flex;align-items:center;gap:4px}#demo button{min-width:32px;height:32px;padding:0 7px;border-radius:6px;border:1px solid #dba93a80;background:#ffffff14;color:#fff;font:inherit}#demo span{min-width:52px;text-align:center}
 .try{margin:8px 0;width:100%}
 @media(orientation:portrait) and (max-width:700px){#demo{top:152px}#hud.demo #hint{top:232px}}
+
+/* planning screen: everything on one screen, tap an item to drop it or an ability to raise it first */
+.card.plan{width:100%;height:100%;max-height:100%;display:grid;grid-template-columns:minmax(150px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px 14px;padding:8px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));overflow:hidden}
+.card.plan>*{zoom:1;min-height:0}
+.card.plan .head{grid-column:1/-1;position:static;margin:0;padding:0;background:none}.card.plan .head h2{font-size:22px}
+.vsline{display:flex;align-items:center;gap:4px;margin-inline-start:auto}.vsline img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--brick)}.vsline img.t0{border-color:var(--teal)}.vsline b{font:400 16px var(--s);color:var(--sun);margin:0 6px}
+.plan aside{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;line-height:1.25}
+.plan figure{flex:1;min-height:0;margin:0;position:relative;overflow:hidden;border-radius:8px;border:2px solid var(--sun);background:#0b1010}.plan figure img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.plan figure.full img{object-fit:cover}.plan figcaption{position:absolute;inset:auto 0 0 0;padding:18px 6px 5px;background:linear-gradient(#0000,#000d 55%);font:400 14px/1.15 var(--s);text-align:center}
+.pbody{display:flex;flex-direction:column;justify-content:space-between;gap:6px;overflow-y:auto;touch-action:pan-y}.pbody>*{flex:none}
+.plan .plans{grid-template-columns:auto 1fr;gap:0 10px;align-items:baseline}.plan .plans b{font-size:20px;text-align:start}.plan .plans small{text-align:end;font-size:12px}.plan .plans input,.plan .plans span{grid-column:1/-1}.plan .plans input{height:32px}.plan .plans span{font-size:12px}
+.plan .nums{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.plan .nums div{padding:4px 8px;grid-template-columns:auto 1fr;gap:0 6px}.plan .nums span{font-size:12px}.plan .nums b{font-size:19px}.plan .nums em{font-size:12px}
+.plan h3{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:4px}.plan h3 button{font:600 12px var(--f);background:var(--sand);border-radius:6px;padding:4px 10px}
+.plan .queue{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.plan .queue button{display:flex;align-items:center;gap:5px;height:32px;padding:2px 5px;font-size:11px;line-height:1.05;text-align:start;overflow:hidden}.plan .queue svg{width:18px;height:18px;flex:none}.plan .queue .add{justify-content:center;font-size:13px;background:var(--sand);border:1px dashed var(--cream)}
+.plan .ords{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:6px}.plan .ords button{grid-template-columns:30px 1fr;gap:7px;padding:4px 6px;font-size:13px;font-weight:600;line-height:1.1}.plan .ords i{width:30px;height:30px;padding:5px}.plan .ords button:first-child{box-shadow:inset 0 0 0 2px var(--sun)}
+.plan .ready{position:static;margin:0;padding:0;background:none}.plan .ready .main{min-height:42px}
+@media(orientation:portrait){.card.plan{grid-template-columns:1fr;grid-template-rows:auto 150px minmax(0,1fr)}.plan .head{flex-wrap:wrap}.plan .queue{grid-template-columns:repeat(3,minmax(0,1fr))}.plan .nums{grid-template-columns:1fr 1fr}}
+.card.plan button{min-height:0}.card.plan .ready .main{min-height:40px;padding-block:4px}
+.plan h3 button{padding:2px 10px}.plan h3{margin-bottom:3px}
+.plan .queue button{height:34px}.plan .queue span{white-space:normal;min-width:0}
+.plan .nums div{grid-template-columns:auto auto 1fr;padding:3px 8px}.plan .nums span{grid-column:1/-1;line-height:1.1}.plan .nums b{line-height:1.1}
+.plan .plans input{height:26px}.plan .plans span{line-height:1}.pbody{gap:4px}
+.plan .queue button{height:31px}.plan .ords button{padding:2px 6px}.plan .ready{position:sticky;bottom:0;background:var(--card)}
+@media(max-height:360px){.plan .nums span{display:inline}.plan .nums div{display:flex;gap:6px;align-items:baseline}.plan .nums span{font-size:10px}.plan .nums b{font-size:15px}.plan .queue button{height:27px;font-size:10px}.plan .plans input{height:22px}.plan .plans b{font-size:16px}}
+.plan h3 small{font:500 11px var(--f);opacity:.7}
+@media(max-height:360px){.card.plan{padding-block:6px;gap:6px}.plan .queue button{height:25px}.plan .ords i{width:24px;height:24px;padding:4px}.plan .ords button{grid-template-columns:24px 1fr;padding-block:1px}.card.plan .ready .main{min-height:32px;padding-block:2px;font-size:18px}.pbody{gap:2px}.plan h3{font-size:13px;margin-bottom:2px}.plan h3 button{padding-block:0}}
