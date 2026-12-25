@@ -70,7 +70,7 @@ class Game {
   stats(h) {
     const D = h.D, n = h.lvl - 1, s = { hp: D.hp + D.hpL * n, ad: D.ad + D.adL * n, ap: (D.ap || 0) + (D.apL || 0) * n, armor: D.armor + D.armorL * n, as: 0, ms: D.ms, regen: D.regen + .5 * n, ls: 0, cdr: 0 };
     const sp = SPIKES.filter(l => h.lvl >= l).length; s.hp += sp * 60; s.ad += sp * 5; s.ap += sp * 11; s.armor += sp * 2;
-    const base = s.ad;
+    const base = s.ad; h.ad0 = s.ad; h.ar0 = s.armor; // the hero's own, before items and boosts
     for (const i of h.items) { const I = ITEMS[i]; for (const k in s) if (I[k]) s[k] += I[k]; }
     const f = h.mhp ? h.hp / h.mhp : 1; h.mhp = s.hp; h.hp = Math.min(s.hp, f * s.hp);
     h.ad = s.ad * (this.lamp[h.team] > 0 ? 1.12 : 1); h.bad = h.ad - base * .4; h.ap = s.ap * (this.lamp[h.team] > 0 ? 1.12 : 1); h.armor = s.armor;
