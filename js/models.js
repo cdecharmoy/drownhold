@@ -54,6 +54,13 @@ const crack = (p, r) => p.slice(1).flatMap((q, i) => [lit(L(p[i], q, r * (1 - i 
 const flameParts = ([a, b, c, d]) => [lit(C(0, 1, .78, 6, a, 0, .39, 0)), lit(C(.5, .9, .22, 6, b, 0, .05, 0)), lit(C(0, .62, .72, 6, c, 0, .36, .42)), lit(C(0, .34, .5, 6, d, 0, .25, .68)), lit(C(0, .5, .62, 5, b, .55, .34, .1, 0, 0, -.28)), lit(C(0, .45, .52, 5, c, -.55, .28, -.1, 0, 0, .34))];
 /* leg spec: [x, hip height, thigh radius, cloth colour, boot colour, greave?] */
 const HERO_MODEL = {
+  torv: t => { const STONE = 0x5d5348, DARK = 0x3a332d, AMBER = 0xffb347, BRZ = 0x8a6a3a;
+    const fist = s => [L([0, 0, 0], [s * .22, -.5, .1], .2, .2, STONE, 7), L([s * .22, -.5, .1], [s * .2, -.9, .35], .2, .26, DARK, 7), B(.55, .5, .55, STONE, s * .2, -1.1, .42), M(B(.58, .1, .58, BRZ, s * .2, -.9, .4)), lit(B(.4, .05, .05, AMBER, s * .2, -1.1, .71))];
+    return { h: 3.1, leg: [.34, 1.0, .22, STONE, DARK, BRZ], hip: 1.25,
+      body: [C(.62, .4, .95, 8, STONE, 0, .45), M(C(.44, .46, .16, 8, BRZ, 0, 0, 0)), lit(S(.2, AMBER, 0, .55, .48)), ...[-1, 1].map(x => sz(S(.34, DARK, x * .62, .86, 0), 1.1, .9, 1)), ...[-1, 1].map(x => C(0, .18, .45, 5, STONE, x * .72, 1.2, 0, 0, 0, -x * .4)),
+        sz(S(.3, DARK, 0, 1.16, .08), 1, 1, 1), M(C(.3, .33, .18, 8, BRZ, 0, 1.34, .06)), lit(B(.3, .05, .05, AMBER, 0, 1.17, .38)), C(.24, .04, .55, 6, 0x8f877c, 0, .82, .34, .15)],
+      R: [.82, .72, 0, fist(1)], L: [-.82, .72, 0, fist(-1)] }; },
+  morwen: t => HERO_MODEL.orla(t), // stand-in if her model file fails to load
   eira: t => { const FUR = 0xe9edf0, COAT = 0x2f6f86, DEEP = 0x1d4355, SKIN = 0xd8a582, HAIR = 0xb8552a, HORN = 0xcbb894, ICE = 0x9fe6ff;
     return { h: 3.05, leg: [.19, 1.18, .13, 0x23333c, 0x4a3424, FUR], hip: 1.45, cape: [0, .8, -.28, 1.05, 1.95, FUR, .3],
     body: [C(.32, .27, .72, 12, COAT, 0, .32), C(.3, .54, .82, 12, DEEP, 0, -.38), B(.15, 1.2, .06, t, 0, -.05, .38, -.1), M(C(.34, .34, .11, 12, LEATH, 0, 0, 0)), M(S(.08, BRASS, 0, 0, .35)), L([-.32, .7, .14], [.34, -.04, .24], .045, .045, LEATH, 6),
