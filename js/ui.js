@@ -43,7 +43,7 @@
     if (link) { const f = G.heroes[i + 1 - slot]; G.friend = f.id; G.friendName = pal || f.D.name.split(' ')[0]; }
     for (const h of G.heroes) Models.need(h.hero); // the planning minute covers the download
     Turn.set(true);
-    View.start(G); View.resize(); body.classList.remove('at-pick'); $('pick').hidden = true; $('hud').hidden = false; $('feed').innerHTML = ''; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350);
+    View.start(G); View.resize(); body.classList.remove('at-pick'); $('pick').hidden = true; $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350);
   }
 
   /* ---- playing with a friend ---- */
@@ -127,7 +127,7 @@
     const slide = $('planSlide'); slide.oninput = () => { $('planName').textContent = PLAN_NAMES[PLAN_KINDS[+slide.value]]; }; // the rest redraws on release
     slide.onchange = () => { act('setPlan', PLAN_KINDS[+slide.value]); later(() => { store.set('plan-' + p.hero, { k: p.plan, o: p.order }); planSheet(); }); };
   }
-  function toPick(keep) { if (keep !== true) hangUp(); net = null; planT = 0; G = null; closeSheet(); $('pick').hidden = false; $('hud').hidden = true; body.classList.add('at-pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
+  function toPick(keep) { if (keep !== true) hangUp(); net = null; planT = 0; G = null; closeSheet(); $('board').hidden = true; $('pick').hidden = false; $('hud').hidden = true; body.classList.add('at-pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
 
   /* ---- match hud ---- */
   let abEl = [];
@@ -136,13 +136,24 @@
   }
   let itemsKey = null; const set = (el, v) => { if (el.textContent !== v) el.textContent = v; }, mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   function hud() {
-    allyCards(); const p = G.player; set($('k0'), '' + G.kills[0]); set($('k1'), '' + G.kills[1]); set($('clock'), mmss(G.t)); set($('gold'), '' + Math.floor(p.gold)); set($('lvl'), '' + p.lvl);
+    allyCards(); const p = G.player; set($('k0'), '' + G.kills[0]); set($('k1'), '' + G.kills[1]); set($('clock'), mmss(G.t)); set($('myK'), '' + p.k); set($('myD'), '' + p.d); set($('myA'), '' + p.a); boardFill(); set($('gold'), '' + Math.floor(p.gold)); set($('lvl'), '' + p.lvl);
     const td = G.tideNext(); $('tide').firstChild.style.transform = `scaleY(${G.tide()})`; set($('tide').lastChild, `${td.low ? 'Low' : 'High'} tide ${mmss(td.t)}`);
     $('hp').children[0].style.transform = `scaleX(${p.hp / p.mhp})`; $('hp').children[1].style.width = `${Math.min(100, p.shield / p.mhp * 100)}%`; set($('hp').children[2], `${Math.ceil(p.hp)} / ${Math.round(p.mhp)}`); $('mp').hidden = !p.D.mana; if (p.D.mana) { const b = !!G.has(p, 'brim'); $('mp').classList.toggle('brim', b); $('mp').firstChild.style.transform = `scaleX(${p.mana / p.mm})`; set($('mp').lastChild, `${Math.floor(p.mana)} / ${Math.round(p.mm)}`); } $('xp').style.strokeDasharray = `${p.lvl >= 12 ? 100 : p.xp / xpNeed(p.lvl) * 100} 100`;
     abEl.forEach((a, i) => { const L = p.abl[i], cd = Math.max(0, p.cd[i]), c = a.b.classList; c.toggle('no', !L); c.toggle('cool', L > 0 && (cd > 0 || !!G.has(p, 'hush'))); c.toggle('dry', L > 0 && G.cost(p, i) > p.mana); c.toggle('can', !auto && G.canLevel(p, i)); set(a.cd, cd > 0 ? cd > 1 ? '' + Math.ceil(cd) : cd.toFixed(1) : ''); a.sw.style.setProperty('--p', L && cd > 0 ? (1 - cd / (p.D.ab[i].cd[L - 1] * (1 - p.cdr))) * 100 + '%' : '100%'); a.pips.forEach((q, k) => q.classList.toggle('on', k < L)); });
     const k = p.items.join(); if (k !== itemsKey) { itemsKey = k; $('items').innerHTML = Array.from({ length: 6 }, (_, i) => `<i>${p.items[i] ? ITEM_ICON[p.items[i]] : ''}</i>`).join(''); }
     const q = $('quick'), fly = p.inb[0], id = fly ? fly.id : p.queue[0], key = id + (fly ? 1 : 0); if (q.dataset.k !== key) { q.dataset.k = key; q.innerHTML = id ? `${ITEM_ICON[id]}<span></span>` : '<span>Queue items</span>'; } if (id) { const c = G.price(p, id); set(q.lastChild, fly ? `Arriving ${Math.max(1, Math.ceil(fly.t))}s` : G.full(p, id) ? 'Bag full, sell one' : `${Math.min(c, Math.floor(p.gold))} / ${c}`); q.style.setProperty('--p', fly ? '100%' : Math.min(100, p.gold / c * 100) + '%'); } else q.style.setProperty('--p', '0%');
     $('rec').classList.toggle('on', p.recall > 0); $('dead').hidden = !p.dead || !!G.over; $('hud').classList.toggle('out', p.dead && !G.over); if (p.dead) set($('dead').lastChild, `Back in ${Math.max(0, Math.ceil(p.respawn))}`); $('atk').classList.toggle('on', !!p.hold); set($('ward').children[1], '' + p.wards); $('ward').classList.toggle('no', p.wards < 1); $('ward').lastChild.style.transform = `scaleX(${p.wards >= WARD.max ? 0 : 1 - p.wardT / WARD.every})`; foeCard();
+  }
+  /* everyone's score, opened from the top bar. The match carries on behind it. Enemy items show only while that hero is in your sight. */
+  let boardKey = null;
+  function board(open = $('board').hidden) { $('board').hidden = !open || !G || !!G.over; boardKey = null; if (!$('board').hidden) boardFill(); }
+  function boardFill() {
+    const el = $('board'); if (el.hidden) return; if (G.over) { el.hidden = true; return; }
+    const p = G.player, list = [p.team, 1 - p.team].flatMap(t => G.heroes.filter(h => h.team === t).sort((a, b) => (b === p) - (a === p))), key = list.map(h => h.hero).join();
+    if (key !== boardKey) { boardKey = key; el.innerHTML = '<button aria-label="Close">×</button><table><thead><tr><th></th><th>Level</th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Last hits</th><th>Items</th></tr></thead>' + [0, 3].map(i => `<tbody class="t${list[i].team}"><tr><th colspan="7">${i ? 'Enemy team' : 'Your team'}</th></tr>${list.slice(i, i + 3).map(h => `<tr${h === p ? ' class="you"' : ''}><td><img src="${View.faces[h.hero]}" alt=""><span></span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody>`).join('') + '</table>'; }
+    el.querySelectorAll('tbody tr + tr').forEach((tr, i) => { const h = list[i], c = tr.cells, seen = h.team === p.team || h.vis[p.team], items = seen ? h.items.join() : '?';
+      set(c[0].lastChild, (h === p ? 'You' : h.id === G.friend && !h.bot ? G.friendName : h.D.name.split(' ')[0]) + (h.dead ? ` · ${Math.max(0, Math.ceil(h.respawn))}s` : '')); [h.lvl, h.k, h.d, h.a, h.cs].forEach((v, k) => set(c[k + 1], '' + v)); tr.classList.toggle('dead', h.dead);
+      if (c[6].dataset.k !== items) { c[6].dataset.k = items; c[6].innerHTML = seen ? h.items.map(id => `<i aria-label="${ITEMS[id].n}">${ITEM_ICON[id]}</i>`).join('') : '<small>Out of sight</small>'; } });
   }
   /* your two allies: face, name, health and mana. A friend comes first, in green. */
   let allyKey = null, allyEl = [];
@@ -258,7 +269,7 @@
   const held = new Set(), ARROW = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }; let arrows = false;
   function keysMove() { let x = 0, z = 0; for (const k of held) if (ARROW[k]) { x += ARROW[k][0]; z += ARROW[k][1]; } if (x || z) { const d = hyp(x, z); cmd({ t: 'dir', dx: x / d, dz: z / d }); arrows = true; } else if (arrows) { arrows = false; if (walking()) cmd({ t: 'stop' }); } }
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G) return; if (k === 'escape') { e.preventDefault(); if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G) return; if (k === 'tab' && $('sheet').hidden) { e.preventDefault(); board(); return; } if (k === 'escape') { e.preventDefault(); if (!$('board').hidden) board(false); else if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
     if (k === ' ' || ARROW[k]) e.preventDefault(); if (e.repeat) return; held.add(k); const i = 'qwer'.indexOf(k); if (i >= 0) { mode('mouse'); if (!auto && e.shiftKey) { act('level', i); return; } hoverKey = i; } else if (k === ' ') act('hold', true); else if (k === 'f') { const w = View.groundAt(mouse.x, mouse.y); placeWard(w.x, w.z); } else if (k === 'b') recall(); else if (k === 's') cmd({ t: 'stop' }); else if (k === 'g') guideSheet(G.player.hero);
   });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); held.delete(k); if (!G) return; const i = 'qwer'.indexOf(k); if (i >= 0 && hoverKey === i) { hoverKey = -1; if (!paused) { const w = View.groundAt(mouse.x, mouse.y); cast(i, w.x, w.z); } } if (k === ' ') act('hold', false); });
@@ -268,7 +279,7 @@
 
   /* ---- sheets ---- */
   const card = document.querySelector('.card'); let sheetClick = null;
-  function sheet(html, slim, on) { paused = true; if (G && G.player.hold) act('hold', false); aim = wa = null; View.wardAim(null); hoverKey = -1; $('cancel').hidden = true; clearTimeout(holdT); $('tip').hidden = true; card.className = 'card' + (slim ? ' slim' : ''); card.innerHTML = html; sheetClick = on; $('sheet').hidden = false; }
+  function sheet(html, slim, on) { paused = true; $('board').hidden = true; if (G && G.player.hold) act('hold', false); aim = wa = null; View.wardAim(null); hoverKey = -1; $('cancel').hidden = true; clearTimeout(holdT); $('tip').hidden = true; card.className = 'card' + (slim ? ' slim' : ''); card.innerHTML = html; sheetClick = on; $('sheet').hidden = false; }
   function closeSheet() { if (planT > 0 && G) { planSheet(); return; } $('sheet').hidden = true; paused = false; held.clear(); }
   card.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('x')) closeSheet(); else if (sheetClick) sheetClick(b.dataset); }); $('sheet').addEventListener('pointerdown', e => { if (e.target === $('sheet') && !(G && G.over)) { e.preventDefault(); closeSheet(); } });
   const head = t => `<div class="head"><h2>${t}</h2><button class="x" aria-label="Close">×</button></div>`;
@@ -304,6 +315,8 @@
     await Models.need(hero); try { View.init(gl, over, mini); } catch (err) { console.error(err); $('load').lastChild.textContent = 'This browser could not start 3D graphics.'; return; }
     if (matchMedia('(pointer:fine)').matches && !matchMedia('(pointer:coarse)').matches) mode('mouse'); View.setQuality(gfx);
     View.zoom = store.get('zoom', 1); $('menuBtn').innerHTML = UI.menu; $('zoomBtn').innerHTML = UI.zoom; $('shopBtn').firstChild.innerHTML = UI.bag; atk.innerHTML = UI.hit; $('rec').innerHTML = UI.home; wardBtn.firstChild.innerHTML = UI.ward; $('roster').innerHTML = HERO_IDS.map(id => `<button data-h="${id}" aria-label="${HEROES[id].name}"><img src="${View.faces[id]}" alt=""></button>`).join('');
+    $('top').addEventListener('pointerdown', e => { e.preventDefault(); board(); }); $('top').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); board(); } });
+    $('board').addEventListener('click', e => { if (e.target.closest('button')) board(false); });
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
     $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => link ? hangUp() : hostSheet(); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(+b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = menuSheet; $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
     setSide(side); pick(hero); setDiff(diff); stageBox(); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
