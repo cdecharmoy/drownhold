@@ -21,7 +21,7 @@
   const nature = id => STORY[id].dark ? 'Dark by nature' : 'Light by nature';
   function storySheet() { const row = d => HERO_IDS.filter(h => !!STORY[h].dark === d).map(h => `<button data-h="${h}"><img src="${View.faces[h]}" alt=""><span><b>${HEROES[h].name}</b>${STORY[h].piece}</span></button>`).join(''); sheet(head('The Fall of the Grand Sluice') + `<div class="tale">${STORY.world.map(t => `<p>${t}</p>`).join('')}</div><div class="two">${SIDES.map((s, i) => `<div class="s${i}"><h3>${s.name}</h3><small>${s.kind}</small><p>${s.want}</p></div>`).join('')}</div><h3>Light by nature</h3><div class="cast">${row(false)}</div><h3>Dark by nature</h3><div class="cast">${row(true)}</div><p class="note">Tap a hero for their story. Any hero can fight for either side, and each has a reason to.</p><details><summary>What the water kept (spoilers)</summary><div class="tale">${STORY.truth.map(t => `<p>${t}</p>`).join('')}</div></details>`, false, d => { if (d.h) guideSheet(d.h, storySheet); }); }
   function guideSheet(id, back) { // every hero, or the six in this match
-    const ids = G ? G.heroes.map(h => h.hero) : HERO_IDS; sheet(`<div class="head"><h2>Hero guide</h2>${back ? '<button class="link" data-back="1">Back to the story</button>' : ''}<button class="x" aria-label="Close">×</button></div><div class="tabs">${ids.map((h, i) => `<button data-h="${h}" class="${h === id ? 'on' : ''} ${G ? 't' + G.heroes[i].team : ''}" aria-label="${HEROES[h].name}"><img src="${View.faces[h]}" alt=""></button>`).join('')}</div>${guideHtml(id, G && G.heroes.find(h => h.hero === id && h.team === G.player.team))}<p class="note">Bigger numbers come with each ability level. Every hero also jumps in health and damage at levels ${SPIKES.join(', ')}.</p>`, false, d => { if (d.back) back(); else if (d.h) guideSheet(d.h, back); }); card.scrollTop = 0;
+    const ids = G ? G.heroes.filter(h => !h.dummy).map(h => h.hero) : HERO_IDS; sheet(`<div class="head"><h2>Hero guide</h2>${back ? '<button class="link" data-back="1">Back to the story</button>' : ''}<button class="x" aria-label="Close">×</button></div><div class="tabs">${ids.map((h, i) => `<button data-h="${h}" class="${h === id ? 'on' : ''} ${G ? 't' + G.heroes[i].team : ''}" aria-label="${HEROES[h].name}"><img src="${View.faces[h]}" alt=""></button>`).join('')}</div>${G || link ? '' : `<button class="main try" data-demo="${id}">Try ${HEROES[id].name.split(' ')[0]}</button>`}${guideHtml(id, G && G.heroes.find(h => h.hero === id && h.team === G.player.team))}<p class="note">Bigger numbers come with each ability level. Every hero also jumps in health and damage at levels ${SPIKES.join(', ')}.</p>`, false, d => { if (d.demo) demoSheet(d.demo, () => guideSheet(d.demo, back)); else if (d.back) back(); else if (d.h) guideSheet(d.h, back); }); card.scrollTop = 0;
   }
   function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); stageHero(id); why(); if (link) { if (ready && taken() === id) ready = false; tell(); } lobby(); }
   function stageHero(id) { if (!Models.waiting(id)) return View.showHero(id); View.hideHero(); Models.need(id).then(() => { if (hero === id) View.showHero(id); }); }
@@ -53,6 +53,27 @@
     View.start(G); View.resize(); screen(null); $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = 0; closeSheet(); paused = true; versus(() => { planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350); });
   }
 
+  /* ---- demo: one hero, a dummy or random waves, nothing saved ---- */
+  let meter = null; // damage the dummy has taken in this burst
+  function demoSheet(id, back) {
+    sheet(head(`Try ${HEROES[id].name.split(' ')[0]}`) + `<p>Practise with no enemy team. Change level, reset cooldowns, and buy any item.</p><div class="list"><button class="main" data-a="dummy">Training dummy</button><button class="main" data-a="wave">Random creep waves</button><button data-a="back">Back</button></div>`, true, d => { if (d.a === 'back') back ? back() : closeSheet(); else startDemo(id, d.a); });
+  }
+  function startDemo(id, mode, lvl) {
+    hangUp(); Sound.start(); closeSheet(); G = new Game({ teams: [[id], []], player: { team: 0, slot: 0 }, seed: Math.random() * 1e9 | 0, demo: mode }); if (lvl) G.demoLevel(lvl);
+    hero = id; auto = store.get('auto', true); want = 'stop'; meter = null; Models.need(id).catch(() => { }); Turn.set(true);
+    View.start(G); View.resize(); screen(null); $('hud').hidden = false; $('hud').classList.add('demo'); $('demo').hidden = false; $('dMode').textContent = mode === 'dummy' ? 'Waves' : 'Dummy'; $('feed').innerHTML = ''; $('board').hidden = true; $('hint').hidden = true; hintT = -1; paused = false; planT = 0; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud();
+  }
+  function demoHud() {
+    const p = G.player; set($('dLvl'), 'Level ' + p.lvl);
+    if (G.demo === 'wave') { set($('demoInfo'), G.wave ? `Wave ${G.wave} · ${G.ents.filter(e => e.kind === 'creep' && !e.dead).length} left` : 'First wave coming'); return; }
+    const d = G.heroes[1], lost = p.dealt; if (!meter || G.t - meter.last > 4 && lost > meter.seen) meter = { from: G.t, base: meter ? meter.seen : 0, seen: meter ? meter.seen : 0, last: G.t }; if (lost > meter.seen) { meter.seen = lost; meter.last = G.t; }
+    const sum = meter.seen - meter.base; set($('demoInfo'), sum ? `Damage ${Math.round(sum)} · ${Math.round(sum / Math.max(1, meter.last - meter.from))} a second` : 'Hit the dummy to measure damage');
+  }
+  function demoMenu() {
+    const p = G.player; sheet(head('Paused') + `<div class="list"><button class="main" data-a="go">Resume</button><button data-a="guide">Hero guide</button><button data-a="how">How to play</button><button data-a="sound"><span>Sound</span><b>${Sound.on ? 'On' : 'Off'}</b></button><button data-a="zoom"><span>Zoom</span><b>${zoomName()}</b></button><button data-a="quit">Leave demo</button></div>`, true, d => {
+      if (d.a === 'go') closeSheet(); else if (d.a === 'guide') guideSheet(p.hero); else if (d.a === 'how') howSheet(demoMenu); else if (d.a === 'quit') toPick(); else { if (d.a === 'sound') { Sound.start(); Sound.on = !Sound.on; store.set('sound', Sound.on); } else stepZoom(); demoMenu(); } });
+  }
+
   /* ---- versus: both teams, while their models arrive ---- */
   let vsNow = null;
   function endVs() { vsNow = null; $('vs').hidden = true; $('vs').innerHTML = ''; }
@@ -76,6 +97,7 @@
   let pal = ''; // the friend's name for this match
   const tell = () => { if (link && joined) link.send({ pick: chosen ? hero : null, ready, name: store.get('name', '') }); };
   function lobby() { // what the pick screen offers, alone or with a friend
+    $('demoBtn').hidden = !!(link || invite());
     const guest = link ? !hosting : !!invite(), t = taken(), clash = chosen && t === hero, name = id => HEROES[id].name.split(' ')[0];
     $('play').textContent = !link ? guest ? 'Join your friend' : 'Lock in' : !joined ? 'Waiting for your friend to join' : !chosen ? 'Choose a hero' : clash ? `${name(hero)} is taken` : ready ? 'Ready. Tap to change' : 'Ready';
     $('play').disabled = !!link && (!joined || !chosen || clash);
@@ -148,7 +170,7 @@
     const slide = $('planSlide'); slide.oninput = () => { $('planName').textContent = PLAN_NAMES[PLAN_KINDS[+slide.value]]; }; // the rest redraws on release
     slide.onchange = () => { act('setPlan', PLAN_KINDS[+slide.value]); later(() => { store.set('plan-' + p.hero, { k: p.plan, o: p.order }); planSheet(); }); };
   }
-  function toPick(keep) { if (keep !== true) hangUp(); net = null; planT = 0; G = null; endVs(); closeSheet(); $('board').hidden = true; $('hud').hidden = true; screen('pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
+  function toPick(keep) { if (keep !== true) hangUp(); $('hud').classList.remove('demo'); $('demo').hidden = true; net = null; planT = 0; G = null; endVs(); closeSheet(); $('board').hidden = true; $('hud').hidden = true; screen('pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
 
   /* ---- match hud ---- */
   let abEl = [];
@@ -169,7 +191,7 @@
   }
   /* everyone's score, opened from the top bar. The match carries on behind it. Enemy items show only while that hero is in your sight. */
   let boardKey = null;
-  function board(open = $('board').hidden) { $('board').hidden = !open || !G || !!G.over; boardKey = null; if (!$('board').hidden) boardFill(); }
+  function board(open = $('board').hidden) { $('board').hidden = !open || !G || !!G.over || !!G.demo; boardKey = null; if (!$('board').hidden) boardFill(); }
   function boardFill() {
     const el = $('board'); if (el.hidden) return; if (G.over) { el.hidden = true; return; }
     const p = G.player, list = [p.team, 1 - p.team].flatMap(t => G.heroes.filter(h => h.team === t).sort((a, b) => (b === p) - (a === p))), key = list.map(h => h.hero).join();
@@ -188,10 +210,10 @@
   /* enemy card: what you can tell by looking. Only while that hero is in your sight; never gold, cooldowns or strategy. */
   let foeKey = null;
   function foeCard() {
-    const p = G.player, on = p.cmd.t === 'attack' ? p.cmd.on : null, e = [p.focus, on].find(e => e && e.kind === 'hero' && e.team !== p.team), show = !!e && !e.dead && !!e.vis[p.team] && !G.over;
+    const p = G.player, on = p.cmd.t === 'attack' ? p.cmd.on : null, e = [p.focus, on].find(e => e && e.kind === 'hero' && e.team !== p.team), show = !!e && !e.dead && !!e.vis[p.team] && !G.over && !G.demo;
     $('foe').hidden = !show; $('hud').classList.toggle('foeOn', show); if (!show) return;
     $('fImg').getAttribute('src') !== View.faces[e.hero] && ($('fImg').src = View.faces[e.hero]); set($('fName'), `${e.D.name}, level ${e.lvl}`);
-    $('fHp').firstChild.style.transform = `scaleX(${e.hp / e.mhp})`; set($('fHp').lastChild, `${Math.ceil(e.hp)} / ${Math.round(e.mhp)}`); $('fMp').firstChild.style.transform = `scaleX(${e.mana / e.mm})`; set($('fMp').lastChild, `${Math.floor(e.mana)} / ${Math.round(e.mm)} mana`);
+    $('fHp').firstChild.style.transform = `scaleX(${e.hp / e.mhp})`; set($('fHp').lastChild, `${Math.ceil(e.hp)} / ${Math.round(e.mhp)}`); $('fMp').hidden = !e.D.mana; $('fMp').firstChild.style.transform = `scaleX(${e.mana / e.mm})`; set($('fMp').lastChild, `${Math.floor(e.mana)} / ${Math.round(e.mm)} mana`);
     const k = e.id + ':' + e.items.join(); if (k !== foeKey) { foeKey = k; $('fItems').innerHTML = Array.from({ length: 6 }, (_, i) => `<i ${e.items[i] ? `data-n="${ITEMS[e.items[i]].n}" aria-label="${ITEMS[e.items[i]].n}"` : ''}>${e.items[i] ? ITEM_ICON[e.items[i]] : ''}</i>`).join(''); }
   }
   function say(t) { sayQ.push(t); if (sayQ.length > 2) sayQ.shift(); }
@@ -233,7 +255,8 @@
     if (net && !G.over) { // online the match never pauses
       acc = Math.min(.2, acc + dt * (G.over ? .5 : 1)); let ran = 0; while (acc >= DT && net.step()) { acc -= DT; ran++; } events(); if (G.started && !opened) { opened = true; say(SIDES[side].start); } stall = ran || acc < DT ? 0 : stall + dt; if (stall > 1.5 && !told) { told = true; say('Waiting for your friend'); } else if (!stall) told = false;
       if (stall > 25) aloneNow('Lost your friend. A bot took over.'); else if (net.desync) aloneNow('The two games fell out of step. Playing on alone.'); }
-    if (!paused) { if (!net || G.over) { acc += dt * (G.over ? .5 : 1); while (acc >= DT) { G.tick(); acc -= DT; } events(); } keysMove(); aiming(); if (endT > 0 && (endT -= dt) <= 0) endSheet(); tips(dt); heat = Math.max(0, heat - dt * .12); }
+    if (!paused) { if (!net || G.over) { acc += dt * (G.over ? .5 : 1); while (acc >= DT) { G.tick(); acc -= DT; } events(); } keysMove(); aiming(); if (endT > 0 && (endT -= dt) <= 0) endSheet(); if (!G.demo) tips(dt); heat = Math.max(0, heat - dt * .12); }
+    if (G.demo) demoHud();
     View.frame(paused && (!net || G.over) ? 0 : dt, paused && (!net || G.over) ? 1 : Math.min(1, acc / DT)); hud(); Sound.music(paused ? 0 : heat); if (sayT > 0) { if ((sayT -= dt) <= .4) $('say').classList.remove('on'); } else if (sayQ.length) { $('say').textContent = sayQ.shift(); $('say').classList.add('on'); sayT = 2.6; }
   }
 
@@ -343,9 +366,9 @@
     $('top').addEventListener('pointerdown', e => { e.preventDefault(); board(); }); $('top').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); board(); } });
     $('board').addEventListener('click', e => { if (e.target.closest('button')) board(false); });
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
-    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = menuSheet; $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
+    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = () => G.demo ? demoMenu() : menuSheet(); $('demoBtn').onclick = () => demoSheet(hero); $('dReset').onclick = () => { G.demoReset(); meter = null; }; $('dUp').onclick = () => G.demoLevel(G.player.lvl + 1); $('dDown').onclick = () => G.demoLevel(Math.max(1, G.player.lvl - 1)); $('dExit').onclick = () => toPick(); $('dMode').onclick = () => startDemo(G.player.hero, G.demo === 'dummy' ? 'wave' : 'dummy', G.player.lvl); $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('me').onclick = () => guideSheet(G.player.hero); $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
     setSide(side); pick(hero); setDiff(diff); screen(invite() ? 'pick' : 'menu'); clearInterval(tipT); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
   }
-  window.SF = { get game() { return G; }, View, begin, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
+  window.SF = { get game() { return G; }, View, begin, startDemo, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
   requestAnimationFrame(() => setTimeout(boot, 30));
 }
