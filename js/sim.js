@@ -55,7 +55,7 @@ class Game {
   passives(h) { // the ones that work by themselves
     const near = (e, r) => !e.dead && dist(e, h) < r;
     const mourn = this.pas(h, 'mourn', [.1, .15, .2]); if (mourn) { this.area(h.team, h.x, h.z, 6, e => this.buff(e, 'slow', mourn, .25)); if (this.heroes.some(e => e.team !== h.team && near(e, 6 + e.r))) this.buff(h, 'guard', this.pas(h, 'mourn', [.1, .15, .2]), .25); }
-    const held = this.pas(h, 'held', [.1, .14, .18]); if (held) for (const e of this.heroes) if (e.team === h.team && near(e, 6)) this.buff(e, 'guard', held, .25);
+    const held = this.pas(h, 'held', [.1, .14, .18]); if (held) this.buff(h, 'splash', this.pas(h, 'held', [18, 30, 42]), .25); if (held) for (const e of this.heroes) if (e.team === h.team && near(e, 6)) this.buff(e, 'guard', held, .25);
   }
 
   /* ---- buffs and stats ---- */
@@ -180,7 +180,7 @@ class Game {
     this.fx('ring', { x: h.x, z: h.z, r: 2.2, c: 0xffd070 });
   }
 
-  salt(h, e, v) { if (e.dead || e.kind === 'tower' || e.kind === 'core') return; const n = (e.saltU > this.t ? e.saltN : 0) + 1; e.saltN = n % 3; e.saltU = this.t + 6; const crust = e.kind === 'hero' ? this.pas(h, 'crust', [35, 55, 75]) : 0; if (crust && !h.dead) { const c = crust + .1 * h.ap; if (h.shield < c * 3) h.shield = Math.min(c * 3, h.shield + c); h.shieldT = 4; h.onShield = null; } if (n === 3) { this.fx('boom', { x: e.x, z: e.z, r: 1.8, c: 0xffffff }); this.dmg(h, e, v, 'abl'); } }
+  salt(h, e, v) { if (e.dead || e.kind === 'tower' || e.kind === 'core') return; const n = (e.saltU > this.t ? e.saltN : 0) + 1; e.saltN = n % 3; e.saltU = this.t + 6; const crust = e.kind === 'hero' ? this.pas(h, 'crust', [40, 65, 90]) : 0; if (crust && !h.dead) { const c = crust + .1 * h.ap; if (h.shield < c * 3) h.shield = Math.min(c * 3, h.shield + c); h.shieldT = 4; h.onShield = null; } if (n === 3) { this.fx('boom', { x: e.x, z: e.z, r: 1.8, c: 0xffffff }); this.dmg(h, e, v, 'abl'); } }
 
   votives(h) { return this.zones.filter(z => z.kind === 'votive' && z.src === h && z.t > 0); }
   votive(h, x, z, L, t) { const l = this.votives(h); if (l.length > 2) l.sort((a, b) => a.t - b.t)[0].t = 0; this.fx('puff', { x, z, r: 1.4, c: 0xd8b0ff }); this.zone({ x, z, r: 2.6, t, team: h.team, src: h, kind: 'votive', tick: .5, foe: e => this.dmg(h, e, ([20, 32, 44][L] + .1 * h.ap) * .5, 'dot'), end: z => this.lastLight(h, z) }); }
@@ -292,7 +292,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (e.kind === 'hero' && e.hero === 'jewel' && e.abl[2] && t.kind !== 'tower' && t.kind !== 'core' && (e.cut = (e.cut || 0) + 1) % 3 === 0) { v *= [2, 3, 4][e.abl[2] - 1]; this.fx('crit', { x: t.x, z: t.z, id: e.id }); }
     if (e.kind === 'hero') { this.drop(e, 'invis'); const am = this.has(e, 'ambush'); if (am) { v += am; this.drop(e, 'ambush'); this.fx('slash', { x: t.x, z: t.z }); } e.atkN++; if (e.items.includes('trowel') && e.atkN % 3 === 0) v += 45; }
     const jolt = e.charge >= 100 && t.kind !== 'tower' && t.kind !== 'core'; if (jolt) { e.charge = 0; const v = this.pas(e, 'wet', [20, 35, 50]); if (v) this.heal(e, e, v); }
-    const boil = this.pas(e, 'boiler', [.05, .08, .11]); if (boil) { e.pn = e.pu > this.t ? Math.min(4, e.pn + 1) : 1; e.pu = this.t + 4; this.buff(e, 'as2', boil * e.pn, 4); this.heal(e, e, this.pas(e, 'boiler', [7, 12, 17]), true); }
+    const boil = this.pas(e, 'boiler', [.05, .08, .11]); if (boil) { e.pn = e.pu > this.t ? Math.min(4, e.pn + 1) : 1; e.pu = this.t + 4; this.buff(e, 'as2', boil * e.pn, 4); this.heal(e, e, this.pas(e, 'boiler', [5, 8, 11]), true); }
     const spl = this.has(e, 'splash'), hit = () => { this.dmg(e, t, v, 'atk'); if (e.hero === 'jewel' && e.abl[1] && t.kind !== 'tower' && t.kind !== 'core') this.heal(e, e, e.mhp * [.03, .05, .1][e.abl[1] - 1] * (t.kind === 'hero' ? 1 : 1 / 3)); if (jolt) this.arc(e, e, t, 30 + e.lvl * 8 + .25 * e.bad + .2 * e.ap, 3, .8); if (e.kind === 'hero' && e.items.includes('anchor')) this.buff(t, 'slow', .22, 1.2); if (e.type === 'stumpjaw' && (e.atkN = (e.atkN || 0) + 1) % 4 === 0) { this.buff(t, 'stun', 1, .7); this.fx('boom', { x: t.x, z: t.z, r: 2.2, c: 0x9a7a4a }); } if (spl) { this.fx('boom', { x: t.x, z: t.z, r: 2.3, c: 0xff8a3a }); this.area(e.team, t.x, t.z, 2.5, o => this.dmg(e, o, spl, 'abl')); } };
     if (e.range > 3.5) this.projs.push({ id: this.next++, src: e, team: e.team, x: e.x, z: e.z, px: e.x, pz: e.z, homing: t, speed: e.kind === 'tower' || e.kind === 'core' ? 22 : 24, kind: e.kind === 'hero' ? 'shot-' + e.hero : 'shot-' + (e.type || e.kind), hit }); else hit();
   }
