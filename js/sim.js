@@ -108,6 +108,7 @@ class Game {
     }
     const g = this.has(e, 'guard'); if (g) { if (e.pot) e.pot.held += amt * g; amt *= 1 - g; }
     const real = amt;
+    if (e.ledger) e.ledger.sum += real;
     if (e.hero === 'pell' && e.abl[1] && (kind === 'atk' || kind === 'abl') && !e.dead) this.plate(e);
     if (e.shield > 0) { const a = Math.min(e.shield, amt); e.shield -= a; amt -= a; if (e.shield <= 0) { e.shield = 0; if (e.onShield) { const f = e.onShield; e.onShield = null; f(0); } } }
     e.hp -= amt; e.hurtT = this.t;
@@ -122,6 +123,7 @@ class Game {
     this.fx('hit', { x: e.x, z: e.z, id: e.id, v: real, k: kind, by: own ? own.id : 0, tk: e.kind });
     if (own && own.D && own.D.passive && own.D.passive.toll && e.kind === 'hero' && (kind === 'atk' || kind === 'abl')) { this.coin(own, e, 1); own.gold += 3; }
     if (e.kind === 'hero' && own && own.kind === 'hero' && kind === 'abl') {
+      const ink = this.pas(own, 'margin', [20, 32, 44]); if (ink && !(e.inkT > this.t)) { e.inkT = this.t + 3.2; this.drink(own, this.pas(own, 'margin', [12, 18, 24])); for (let i = 1; i <= 3; i++) this.after(i, () => { if (!e.dead) this.dmg(own, e, ink + .07 * own.ap, 'dot'); }); }
       const lit = this.pas(own, 'lit', [.06, .1, .14]); if (lit) { this.buff(e, 'vuln', lit, 3); this.buff(e, 'reveal', 1, 3); }
       const thread = this.pas(own, 'thread', [25, 40, 55]); if (thread && !(own.threadT > this.t)) { own.threadT = this.t + 3; const f = this.heroes.filter(o => o !== own && o.team === own.team && !o.dead && o.hp < o.mhp && dist(o, own) < 10).sort((p, q) => p.hp / p.mhp - q.hp / q.mhp)[0]; for (const o of f ? [own, f] : [own]) this.heal(own, o, thread + .1 * own.ap); if (f) this.fx('rope', { a: own.id, b: f.id, x: own.x, z: own.z, t: .8 }); }
     }

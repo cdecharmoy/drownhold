@@ -4,6 +4,8 @@
    Each model is downloaded only when its hero is first shown or played. Portraits are the pictures in faces/.
    Anything missing or broken falls back to the built-in hero. */
 const CUSTOM = {
+  // the generator left her quill out, so it is built in code, like Eira's bow
+  morwen: { file: 'models/morwen.z.glb', size: 1.15, bright: 1.5, quill: 'RightHand', clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Heavy_Hammer_Swing|baselayer', cast: 'Armature|mage_soell_cast|baselayer' } },
   // the generator left her bow out, so it is built in code (bow: the hand that holds it)
   eira: { file: 'models/eira.z.glb', size: 1.15, bright: 1.2, bow: 'LeftHand', clips: { idle: 'Armature|Idle|baselayer', run: 'Armature|running|baselayer', attack: 'Armature|Archery_Shot|baselayer', cast: 'Armature|mage_soell_cast|baselayer' } },
   bram: { file: 'models/bram.z.glb', size: 1.25, bright: 1.8 }, // Meshy model, packed with tools/shrink-glb.py
@@ -50,16 +52,21 @@ const Models = (() => {
     const M = ready[id], g = new THREE.Group(), turn = new THREE.Group(), m = THREE.SkeletonUtils.clone(M.g.scene), list = []; m.position.add(V.set(...M.at)); turn.add(m); turn.scale.setScalar(M.k); turn.rotation.y = (M.opt.turn || 0) * Math.PI / 180; g.add(turn); m.traverse(o => o.isMesh && list.push(o));
     for (const o of list) { o.castShadow = true; o.frustumCulled = false; const tint = x => { if (!/team/i.test(x.name)) return x; const c = x.clone(); c.color = col(TEAM[team]); return c; }; o.material = Array.isArray(o.material) ? o.material.map(tint) : tint(o.material); if (see) { o.renderOrder = 2; const mt = o.isSkinnedMesh ? forSkin(xray[team]) : xray[team], x = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mt) : new THREE.Mesh(o.geometry, mt); if (o.isSkinnedMesh) x.bind(o.skeleton, o.bindMatrix); x.renderOrder = 1; x.frustumCulled = false; o.add(x); } }
     const u = g.userData = { custom: true, turn, h: M.h, act: {}, now: null };
-    if (M.opt.bow) { u.hand = m.getObjectByName(M.opt.bow); u.bow = bow(); u.bow.scale.setScalar(M.h * .62); g.add(u.bow); } const names = Object.keys(M.clips); if (names.length) { u.mix = new THREE.AnimationMixer(m); for (const n of names) { const a = u.act[n] = u.mix.clipAction(M.clips[n]); if (n !== 'idle' && n !== 'run' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } } return g;
+    if (M.opt.bow) { u.hand = m.getObjectByName(M.opt.bow); u.bow = bow(); u.bow.scale.setScalar(M.h * .62); g.add(u.bow); } if (M.opt.quill) { u.pen = m.getObjectByName(M.opt.quill); u.quill = quill(); u.quill.scale.setScalar(M.h * .78); g.add(u.quill); } const names = Object.keys(M.clips); if (names.length) { u.mix = new THREE.AnimationMixer(m); for (const n of names) { const a = u.act[n] = u.mix.clipAction(M.clips[n]); if (n !== 'idle' && n !== 'run' && n !== 'walk') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } } } return g;
   }
   const bow = () => { // one unit tall, held upright, string toward the archer
     const HORN = 0xd9c9a4, ICE = 0x9fe6ff, limb = s => [L([0, 0, .02], [0, s * .27, .09], .038, .03, HORN, 7), L([0, s * .27, .09], [0, s * .5, -.07], .03, .012, HORN, 7), L([0, s * .24, .09], [0, s * .4, .17], .012, .003, HORN, 5), lit(C(0, .022, .12, 5, ICE, 0, s * .16, .085, s * .5)), lit(C(0, .016, .08, 5, ICE, 0, s * .34, .06, s * 1.1)), lit(L([0, s * .5, -.07], [0, 0, -.07], .004, .004, ICE, 4))];
     return meld([...limb(1), ...limb(-1), L([0, -.07, .02], [0, .07, .02], .046, .046, 0x1d4355, 8)]);
   };
+  const quill = () => { // one unit tall, held upright by the shaft
+    const IRON = 0x8a8f9c, BLACK = 0x17131f, INK = 0xa060ff, barb = (y, w) => [-1, 1].map(s => L([0, y - .05, 0], [s * w, y + .09, 0], .034, .006, BLACK, 5));
+    return meld([L([0, -.36, 0], [0, .62, 0], .016, .013, IRON, 7), L([0, -.36, 0], [0, -.5, 0], .032, .002, IRON, 5), lit(S(.026, INK, 0, -.5, 0)), ...[.22, .3, .38, .46, .54].flatMap((y, i) => barb(y, [.09, .12, .13, .11, .08][i])), L([0, .54, 0], [0, .68, 0], .03, .004, BLACK, 5), lit(S(.022, INK, .1, .42, 0))]);
+  };
   function pose(g, a) { // plays the file's own animations; anything it lacks is done by moving the whole figure
     const u = g.userData, A = u.act, dt = a.dt || .016, want = a.cast > .02 && A.cast ? 'cast' : a.atk > .02 && A.attack ? 'attack' : a.moving && A.run ? 'run' : 'idle';
     if (u.mix) { const n = A[want] ? want : null; if (n !== u.now) { const from = A[u.now], to = A[n]; if (to) { to.reset().setEffectiveTimeScale(n === 'attack' || n === 'cast' ? to.getClip().duration / .5 : 1).fadeIn(from ? .1 : 0).play(); } if (from) from.fadeOut(.1); u.now = n; } u.mix.update(dt); }
     if (u.bow) { g.updateWorldMatrix(true, true); u.bow.position.copy(g.worldToLocal(u.hand.getWorldPosition(V))); }
+    if (u.quill) { g.updateWorldMatrix(true, true); u.quill.position.copy(g.worldToLocal(u.pen.getWorldPosition(V))); u.quill.rotation.x = .12 + a.atk * 1.1 + a.cast * .5; }
     const s = Math.sin(a.walk), stiff = !A.run && a.moving; u.turn.position.y = stiff ? Math.abs(Math.cos(a.walk)) * .16 : A.idle ? 0 : Math.sin(a.t * 2) * .015; u.turn.rotation.z = stiff ? s * .07 : 0; g.children[0].rotation.x = (stiff ? .12 : 0) + (A.attack ? 0 : a.atk * .38) - (A.cast ? 0 : a.cast * .22);
   }
   const drop = id => { delete ready[id]; };
