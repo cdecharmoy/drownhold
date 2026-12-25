@@ -88,12 +88,13 @@ class Game {
     if (kind !== 'tie') { // damage passed along a rope has already been through all of this
     if (own && own.amp > 1 && kind !== 'atk') amt *= own.amp;
     if (own && own.stance && e.kind !== 'tower' && e.kind !== 'core') amt *= STANCE[own.stance][0]; if (e.stance) amt *= STANCE[e.stance][1];
-    amt *= 100 / (100 + e.armor); amt *= 1 + this.has(e, 'vuln');
+    amt *= 100 / (100 + e.armor + this.plating(e)); amt *= 1 + this.has(e, 'vuln');
     if (e.kind === 'creep' && src && src.kind === 'tower') amt *= 1.5;
     if (e.boss) amt *= .85;
     }
     const g = this.has(e, 'guard'); if (g) { if (e.pot) e.pot.held += amt * g; amt *= 1 - g; }
     const real = amt;
+    if (e.hero === 'pell' && e.abl[1] && (kind === 'atk' || kind === 'abl') && !e.dead) this.plate(e);
     if (e.shield > 0) { const a = Math.min(e.shield, amt); e.shield -= a; amt -= a; if (e.shield <= 0) { e.shield = 0; if (e.onShield) { const f = e.onShield; e.onShield = null; f(0); } } }
     e.hp -= amt; e.hurtT = this.t;
     if (own && own.kind === 'hero') {
@@ -133,7 +134,7 @@ class Game {
       if (by && by.kind === 'hero') { by.cs++; this.give(by, g, true); this.drink(by, 12); }
       if (e.boss) { this.bossT = this.t + 9999; this.lamp[foe] = 75; for (const h of this.heroes) if (h.team === foe) { this.give(h, 160, true); this.xpTo(h, 120); } this.fx('say', { k: 'boss', team: foe }); }
     } else if (e.kind === 'hero') {
-      e.heat = 0; e.d++; e.respawn = 5 + e.lvl * 1.7 + this.t / 90; e.buffs = []; e.dash = null; e.shield = 0; e.recall = 0;
+      e.heat = 0; e.d++; e.respawn = 5 + e.lvl * 1.7 + this.t / 90; e.buffs = []; e.dash = null; e.shield = 0; e.plateT = 0; e.recall = 0;
       const helpers = this.heroes.filter(h => h.team === foe && e.hitBy[h.id] > this.t - 10); let killer = by && by.kind === 'hero' ? by : helpers.sort((a, b) => e.hitBy[b.id] - e.hitBy[a.id])[0];
       this.kills[foe]++; const w = t => this.heroes.reduce((n, h) => n + (h.team === t ? this.worth(h) : 0), 1), lead = clamp(w(e.team) / w(foe), .75, 1.6); // the side that is behind earns more
       const bounty = (190 + e.lvl * 12 + Math.min(4, e.streak) * 45) * lead; e.streak = 0;
@@ -153,7 +154,14 @@ class Game {
   zone(z) { z.id = this.next++; z.next = 0; z.t0 = z.t; this.zones.push(z); return z; }
   dash(e, dx, dz, d, sp, o = {}) { e.dash = Object.assign({ dx, dz, left: d, sp, seen: new Set() }, o); e.wind = 0; e.recall = 0; e.face = Math.atan2(dz, dx); if (o.trail || o.hop) this.fx('dash', { id: e.id, hop: o.hop, t: d / sp }); }
   knock(e, dx, dz, d, t) { if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.boss || e.kind === 'summon') return; e.dash = { dx, dz, left: d, sp: d / t, seen: new Set(), forced: 1 }; e.wind = 0; e.recall = 0; }
-  spawnDerrick(h, x, z, L) { this.fx('puff', { x, z, r: 2, c: 0xe8dcc0 }); this.add({ kind: 'summon', type: 'derrick', owner: h, team: h.team, x, z, r: .8, hp: [300, 450, 600][L], ad: [36, 56, 76][L] + .2 * h.ap, as: 1.1, range: 8.5, armor: 20, life: 14, ms: 0 }); }
+  /* ---- Keystone Plating ---- */
+  plating(e) { return e.plateT > this.t ? e.plates * [4, 6, 8][e.abl[1] - 1] : 0; } // armour on top of h.armor
+  plate(h) { // one plate per hit taken; the fifth raises a shield, which soaks that same hit
+    h.plates = Math.min(5, (h.plateT > this.t ? h.plates : 0) + 1); h.plateT = this.t + 5;
+    if (h.plates < 5 || h.cd[1] > 0 || h.onShield) return;
+    const L = h.abl[1] - 1; h.cd[1] = h.D.ab[1].cd[L] * (1 - h.cdr); h.shield = Math.max(h.shield || 0, [90, 140, 190][L] + .3 * h.ap); h.shieldT = 4;
+    this.fx('ring', { x: h.x, z: h.z, r: 2.2, c: 0xffd070 });
+  }
 
   salt(h, e, v) { if (e.dead || e.kind === 'tower' || e.kind === 'core') return; const n = (e.saltU > this.t ? e.saltN : 0) + 1; e.saltN = n % 3; e.saltU = this.t + 6; if (n === 3) { this.fx('boom', { x: e.x, z: e.z, r: 1.8, c: 0xffffff }); this.dmg(h, e, v, 'abl'); } }
 
