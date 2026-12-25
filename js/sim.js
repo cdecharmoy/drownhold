@@ -30,7 +30,7 @@ class Game {
       this.heroes.push(h); this.stats(h); h.hp = h.mhp; this.home(h); if (!h.bot && player.team === team && player.slot === i) { this.player = this.captain = h; } // lead: whose side the bots treat as the player's; the same on both devices online
     }));
     this.camps = CAMPS.map(([x, z, type, n]) => ({ x, z, type, n, t: 28, alive: 0, up: [false, false], back: [28, 28], list: [] }));
-    for (const h of this.heroes) this.setPlan(h, h.bot && this.rnd() < .4 ? this.rnd() < .5 ? 'dmg' : 'tank' : 'std');
+    for (const h of this.heroes) this.setPlan(h, h.bot && this.rnd() < .4 ? this.rnd() < .5 ? 'dmg1' : 'tank1' : 'std');
     this.boss = null; this.bossT = 0;
     for (const h of this.heroes) if (h.bot) this.levelBot(h);
   }
@@ -199,8 +199,8 @@ class Game {
   worth(h) { return h.gold + h.items.concat(h.inb.map(o => o.id)).reduce((n, i) => n + ITEMS[i].cost, 0); }
   buildFor(h) { const own = h.items.concat(h.inb.map(o => o.id)), out = []; let room = 6 - own.length; for (const id of PLANS[h.hero][h.plan].build) { let k = own.indexOf(id); if (k >= 0) { own.splice(k, 1); continue; } const f = ITEMS[id].from; k = f ? own.indexOf(f) : -1; if (k >= 0) own.splice(k, 1); else { if (room < 1) continue; room--; if (f) out.push(f); } out.push(id); } return out; }
   setPlan(h, k) { h.plan = k; h.order = PLANS[h.hero][k].order.slice(); h.queue = this.buildFor(h); if (!this.t) h.stance = k; } // free to change mid-match: owned items and spent points stay
-  static preview(id, k) { // a hero's numbers at level 8 with the first four items of a plan
-    const D = HEROES[id], h = { D, team: 0, lvl: 8, items: PLANS[id][k].build.slice(0, 4), buffs: [] }; Game.prototype.stats.call({ lamp: [0, 0], has: () => 0 }, h); return { hp: Math.round(h.mhp), armor: Math.round(h.armor), dps: Math.round(h.ad * h.as), ap: Math.round(h.ap) }; }
+  static preview(id, k) { // a hero's numbers at level 12 with a plan's full build
+    const D = HEROES[id], h = { D, team: 0, lvl: 12, items: PLANS[id][k].build.slice(), buffs: [] }; Game.prototype.stats.call({ lamp: [0, 0], has: () => 0 }, h); return { hp: Math.round(h.mhp), armor: Math.round(h.armor), dps: Math.round(h.ad * h.as), ap: Math.round(h.ap) }; }
   order(h, id) { const f = ITEMS[id].from; if (id === 'boots' && (h.items.includes('boots') || h.queue.includes('boots') || h.inb.some(o => o.id === 'boots'))) return false; if (f) { const all = h.items.concat(h.inb.map(o => o.id), h.queue), have = all.filter(i => i === f).length, used = h.queue.filter(i => ITEMS[i].from === f).length; if (have <= used) h.queue.push(f); } h.queue.push(id); return true; }
   unorder(h, k) { h.queue.splice(k, 1); }
   full(h, id) { const f = ITEMS[id].from; return h.items.length + h.inb.length >= 6 && !(f && h.items.includes(f)); }

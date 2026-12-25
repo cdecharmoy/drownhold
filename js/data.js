@@ -305,22 +305,23 @@ const ITEMS = {
   adze: { n: 'Whetted Adze', cost: 350, ad: 14, d: 'Hit harder.' },
   plumb: { n: 'Brass Plumb', cost: 350, ap: 24, d: 'Stronger abilities.' },
   coat: { n: 'Oilskin Coat', cost: 350, hp: 200, regen: 3, d: 'More health.' },
-  hammer: { n: 'Pumpjack Hammer', cost: 1250, from: 'adze', ad: 42, hp: 180, d: 'Heavy attack damage.' },
+  hammer: { n: 'Pumpjack Hammer', cost: 1250, from: 'adze', ad: 50, d: 'Heavy attack damage.' },
   trowel: { n: 'Quickset Trowel', cost: 1150, from: 'adze', ad: 14, as: .38, d: 'Every third attack deals 45 extra.', p: 'third' },
   siphon: { n: 'Leech Siphon', cost: 1050, from: 'adze', ad: 26, ls: .15, d: 'Attacks heal you.' },
   level: { n: 'Lodestone Level', cost: 1150, from: 'plumb', ap: 62, cdr: .1, d: 'Power, and shorter cooldowns.' },
-  lens: { n: 'Glasswright Lens', cost: 1300, from: 'plumb', ap: 48, hp: 150, d: 'Abilities scorch heroes for 4% of their health.', p: 'scorch' },
+  lens: { n: 'Glasswright Lens', cost: 1300, from: 'plumb', ap: 60, d: 'Abilities scorch heroes for 4% of their health.', p: 'scorch' },
   baro: { n: 'Storm Barometer', cost: 1000, from: 'plumb', ap: 36, cdr: .15, ms: .3, d: 'Casting gives a burst of speed.', p: 'gust' },
   coffer: { n: 'Cofferdam Plate', cost: 1200, from: 'coat', hp: 420, armor: 26, d: 'Very hard to break.' },
   anchor: { n: "Bargeman's Anchor", cost: 1100, from: 'coat', hp: 320, armor: 14, ad: 12, d: 'Your attacks slow.', p: 'drag' },
 };
 
-/* Strategies: what to buy, in order, and which abilities to raise first (the ultimate is always taken when it unlocks). */
-const PLAN_KINDS = ['std', 'dmg', 'tank'], PLAN_NAMES = { std: 'Default', dmg: 'Damage', tank: 'Tank' };
-const STANCE = { std: [1, 1], dmg: [1.12, 1.1], tank: [1, .84] }; // damage dealt, damage taken
+/* Strategies: what to buy, in order, and which abilities to raise first (the ultimate is always taken when it unlocks).
+   The player slides from all tank to all damage; each hero's mixed build sits in the middle. */
+const PLAN_KINDS = ['tank', 'tank1', 'std', 'dmg1', 'dmg'], PLAN_NAMES = { tank: 'Full tank', tank1: 'Mostly tank', std: 'Default', dmg1: 'Mostly damage', dmg: 'Full damage' };
+const STANCE = { tank: [1, .84], tank1: [1, .92], std: [1, 1], dmg1: [1.06, 1.05], dmg: [1.12, 1.1] }; // damage dealt, damage taken
 const PLANS = (() => {
   const P = (items, order, good, bad) => ({ build: ['boots', ...items.split(' ')], order, good, bad });
-  return {
+  const HEROPLANS = {
     tull: { std: P('coffer anchor siphon hammer coffer', [0, 2, 1], 'Sturdy front-liner who still hits back.', 'Slow to take down towers and wrights.'), dmg: P('hammer siphon trowel hammer anchor', [0, 2, 1], 'Slams and punches that finish people off.', 'No longer a wall. If you charge in first, you may not walk out.'), tank: P('coffer coffer anchor coffer anchor', [1, 0, 2], 'Can hold a causeway alone behind a big, frequent shield.', 'Barely scratches anyone. You need friends to do the damage.') },
     ines: { std: P('trowel siphon coffer hammer trowel', [0, 2, 1], 'Steady attacks, and some health later on.', 'Fragile until the plate arrives.'), dmg: P('trowel hammer trowel hammer siphon', [0, 2, 1], 'The fastest way to melt heroes and towers from range.', 'One good hit combo drops you. Stay behind someone.'), tank: P('coffer siphon coffer anchor trowel', [2, 1, 0], 'Survives being jumped, and slows people so friends can catch them.', 'Loses most of the damage your side counts on from you.') },
     oda: { std: P('level baro coffer lens level', [0, 2, 1], 'An even mix of healing and harm.', 'Neither side of it is the best on the field.'), dmg: P('level lens level lens baro', [0, 1, 2], 'Heron Dart becomes a real threat.', 'Easy to catch, and your rain heals less for longer.'), tank: P('coffer baro coffer anchor level', [2, 0, 1], 'Stays alive in the middle of the fight, so the healing keeps coming.', 'Almost no threat alone. Weaker heals than a full power build.') },
@@ -338,5 +339,14 @@ const PLANS = (() => {
     ebba: { std: P('coffer anchor hammer coffer siphon', [0, 2, 1], 'Shoves, blocks and still hits hard enough to be noticed.', 'Slow to finish anyone who runs.'), dmg: P('hammer siphon hammer anchor trowel', [0, 2, 1], 'The gate becomes a weapon, and the charge starts kills.', 'You go in first without the health for it. High Water has to be ready.'), tank: P('coffer coffer anchor coffer anchor', [2, 1, 0], 'The safest place on the map is behind you.', 'Harmless on your own. If your friends are weak, so are you.') },
     magnus: { std: P('trowel siphon coffer hammer trowel', [0, 2, 1], 'Coins pile up quickly, and there is some health to hide behind.', 'Short on escapes. Quick Count is all you have.'), dmg: P('trowel hammer trowel hammer siphon', [0, 2, 1], 'Final Demand on a hero covered in coins is a death sentence.', 'Anyone who jumps on you will usually win.'), tank: P('coffer siphon coffer anchor trowel', [1, 2, 0], 'Holds a causeway with toll lines and survives an ambush.', 'Coins stack slowly, so the Demand is a small bill.') },
   };
+  const PURE = { ap: 'level lens level baro level', ad: 'hammer trowel siphon hammer trowel' };
+  for (const id in HEROPLANS) {
+    const H = HEROPLANS[id], power = H.dmg.build.some(i => i === 'level' || i === 'lens'), d = PURE[power ? 'ap' : 'ad'].split(' '), own = H.std.build.find(i => !['boots', 'coffer', 'anchor', 'coat'].includes(i));
+    H.tank = P('coffer coffer coffer coffer coffer', H.tank.order, H.tank.good, H.tank.bad);
+    H.tank1 = P(`coffer ${own} coffer anchor coffer`, H.std.order, 'Hard to kill, with one weapon so you still count.', 'Kills come slowly. Fight next to your friends.');
+    H.dmg1 = P(`${d[0]} ${d[1]} coffer ${d[2]} ${d[3]}`, H.std.order, 'Hits hard, with one plate to survive a mistake.', 'Still goes down quickly if caught alone.');
+    H.dmg = P(d.join(' '), H.dmg.order, H.dmg.good, H.dmg.bad);
+  }
+  return HEROPLANS;
 })();
 if (typeof module !== 'undefined') module.exports = { STANCE, PLANS, PLAN_KINDS, PLAN_NAMES, MAP, laneZ, TEAM_NAMES, TIDE, ROCKS, HOUSES, REEDS, CAMPS, WILD, LOOKOUTS, TRAILS, TREES, edge, SPIKES, HEROES, HERO_IDS, ITEMS };

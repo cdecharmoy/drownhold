@@ -120,7 +120,7 @@ const View = (() => {
   const hideHero = () => { if (sHero) sHero.visible = false; };
   function drawStage(dt, box) { // box: the empty part of the screen the hero should fill, in CSS px
     clock += dt; sSpin += dt * .35; if (sHero) { sHero.rotation.y = Math.sin(sSpin) * .7; pose(sHero, { walk: 0, t: clock, dt, atk: 0, cast: Math.max(0, Math.sin(clock * .8) - .93) * 14 }); } if (stage.wheel) stage.wheel.rotation.z = clock * .3;
-    sCam.aspect = W / H; const tall = sHero ? sHero.userData.h : 4, need = Math.max(4.6, tall * 1.16), mid = Math.max(1.45, tall * .42), k = 2 * Math.tan(15 * Math.PI / 180), dz = Math.max(need * H / box.h, need * .95 * H / box.w) / k; sCam.position.set(0, mid + .75, dz); sCam.lookAt(0, mid, 0); sCam.setViewOffset(W, H, W / 2 - (box.x + box.w / 2), H / 2 - (box.y + box.h / 2), W, H); Dim.u.dimK.value = 0; R.render(stage, sCam); ctx.clearRect(0, 0, W, H);
+    sCam.aspect = W / H; const tall = sHero ? sHero.userData.h : 4, need = Math.max(7.6, tall * 1.75), mid = Math.max(1.9, tall * .5), k = 2 * Math.tan(15 * Math.PI / 180), dz = Math.max(need * H / box.h, need * .95 * H / box.w) / k; sCam.position.set(0, mid + dz * .13, dz); sCam.lookAt(0, mid, 0); sCam.setViewOffset(W, H, W / 2 - (box.x + box.w / 2), H / 2 - (box.y + box.h / 2), W, H); Dim.u.dimK.value = 0; R.render(stage, sCam); ctx.clearRect(0, 0, W, H);
   }
   let fScene, fCam; const FACE_BG = { tull: 0x3f5a50, ines: 0x5a2f26, oda: 0x3c4a28, bram: 0x1c0d0a, vesper: 0x27404c, pell: 0x54431c, hob: 0x3d304f, sabla: 0x4f5f63, gant: 0x4e2219, tamsin: 0x55430f, edrik: 0x4a1f28, orla: 0x3a2650, nerys: 0x1f4a4c, jory: 0x3d4a16, ebba: 0x26465c, magnus: 0x5a3a14 };
   function face(id) { // a small portrait, rendered from whichever model the hero uses
