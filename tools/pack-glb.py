@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Pack a hero .glb for download: python3 tools/pack-glb.py in.glb models/bram.glb.gz
+"""Pack a hero .glb for download: python3 tools/pack-glb.py in.glb models/bram.z.glb
 
 Rounds away precision nobody can see (a float keeps 9 to 14 of its 23 bits), so that gzip
-can roughly halve the file. The result is still an ordinary .glb once unzipped."""
+can roughly halve the file. The result is gzipped: the game unzips it. It is named .z.glb, not .gz, because a
+shared Claude page only hands .glb files to every visitor."""
 import gzip, json, struct, sys
 
 WIDTH = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
