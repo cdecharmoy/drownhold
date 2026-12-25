@@ -165,9 +165,28 @@ class Game {
   coins(h, e) { return e.coinU > this.t && e.coinBy === h ? e.coinN : 0; }
   coin(h, e, n) { if (e.dead || e.kind !== 'hero') return; e.coinN = Math.min(8, this.coins(h, e) + n); e.coinBy = h; e.coinU = this.t + 8; }
 
+  /* ---- Jewel Blade ---- */
+  cyclone(h, e, L, seen) { // a thrown sword whirls round a hero, leaps to any other close by, and leaves them bleeding
+    if (e.dead || seen.has(e.id)) return; seen.add(e.id); const t = [.5, 1, 1.5][L];
+    this.zone({ x: e.x, z: e.z, r: 1.8, t, team: h.team, src: h, follow: e, kind: 'cyclone', tick: .25, foe: o => { if (o !== e) return; this.dmg(h, e, [38, 48, 58][L] + .25 * h.ad + .15 * h.ap, 'abl');
+      for (const n of this.heroes) if (n.team !== h.team && !n.dead && !seen.has(n.id) && dist(n, e) < 5) { this.fx('zap', { x0: e.x, z0: e.z, x: n.x, z: n.z }); this.cyclone(h, n, L, seen); } } });
+    this.after(t, () => { if (!e.dead) this.zone({ x: e.x, z: e.z, r: 1.2, t, team: h.team, src: h, follow: e, kind: 'bleed', tick: .25, foe: o => { if (o === e) this.dmg(h, e, [12, 18, 24][L] + .1 * h.ad, 'dot'); } }); });
+  }
+  trails() { // the path run after planting the sword, and the swords that burst out of it
+    for (const h of this.heroes) { const T = h.trail; if (!T) continue; if (h.dead) { h.trail = null; continue; }
+      T.t -= DT; const a = T.pts[T.pts.length - 1], d = hyp(h.x - a[0], h.z - a[1]);
+      if (d >= .8 || (T.t <= 0 && d > .2)) { if (d < 8) this.fx('mark', { x: h.x, z: h.z, x0: a[0], z0: a[1], t: Math.max(0, T.t) + .5 }); T.pts.push([h.x, h.z]); }
+      if (T.t <= 0) { h.trail = null; this.after(.5, () => this.erupt(h, T.pts, T.L)); } }
+  }
+  erupt(h, pts, L) {
+    const segs = pts.length > 1 ? pts.slice(1).map((b, i) => [pts[i], b]).filter(([a, b]) => hyp(b[0] - a[0], b[1] - a[1]) < 8) : [[pts[0], [pts[0][0] + .01, pts[0][1]]]];
+    this.fx('erupt', { pts }); const v = [3, 4, 5][L] * h.ad;
+    for (const e of this.ents.slice()) if (this.foes(h.team, e) && e.kind !== 'tower' && e.kind !== 'core' && segs.some(([a, b]) => segD(e.x, e.z, a, b) < 1.3 + e.r)) this.dmg(h, e, v, 'abl');
+  }
+
   /* ---- casting ---- */
   cost(h, i) { const c = h.D.mana && h.D.ab[i].mp; return c ? c[Math.max(0, h.abl[i] - 1)] : 0; }
-  ready(h, i) { return !h.dead && h.abl[i] > 0 && !(this.cost(h, i) > h.mana) && h.cd[i] <= 0 && !h.dash && !this.has(h, 'stun') && !this.has(h, 'hush') && !this.over; }
+  ready(h, i) { return !h.dead && h.abl[i] > 0 && h.D.ab[i].type !== 'passive' && !(this.cost(h, i) > h.mana) && h.cd[i] <= 0 && !h.dash && !this.has(h, 'stun') && !this.has(h, 'hush') && !this.over; }
   aim(h, i, x, z) { // turn a world point into a legal aim
     const A = h.D.ab[i]; let dx = x - h.x, dz = z - h.z, d = hyp(dx, dz); if (d < .01) { dx = Math.cos(h.face); dz = Math.sin(h.face); d = 1; }
     dx /= d; dz /= d; const m = A.type === 'point' ? Math.min(d, A.range) : d; return { dx, dz, x: h.x + dx * m, z: h.z + dz * m };
@@ -243,9 +262,10 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
   land(e) {
     const t = e.windOn; e.windOn = null; if (!t || t.dead) return; let v = e.ad;
     if (e.kind === 'tower' || e.kind === 'core') { if (t.kind === 'hero') { e.ramp = Math.min(4, (e.ramp || 0) + 1); v *= .8 + e.ramp * .3; } else e.ramp = 0; }
+    if (e.kind === 'hero' && e.hero === 'jewel' && e.abl[2] && t.kind !== 'tower' && t.kind !== 'core' && (e.cut = (e.cut || 0) + 1) % 3 === 0) { v *= [2, 3, 4][e.abl[2] - 1]; this.fx('crit', { x: t.x, z: t.z, id: e.id }); }
     if (e.kind === 'hero') { this.drop(e, 'invis'); const am = this.has(e, 'ambush'); if (am) { v += am; this.drop(e, 'ambush'); this.fx('slash', { x: t.x, z: t.z }); } e.atkN++; if (e.items.includes('trowel') && e.atkN % 3 === 0) v += 45; }
     const jolt = e.charge >= 100 && t.kind !== 'tower' && t.kind !== 'core'; if (jolt) e.charge = 0;
-    const spl = this.has(e, 'splash'), hit = () => { this.dmg(e, t, v, 'atk'); if (jolt) this.arc(e, e, t, 30 + e.lvl * 8 + .25 * e.bad + .2 * e.ap, 3, .8); if (e.kind === 'hero' && e.items.includes('anchor')) this.buff(t, 'slow', .22, 1.2); if (e.type === 'stumpjaw' && (e.atkN = (e.atkN || 0) + 1) % 4 === 0) { this.buff(t, 'stun', 1, .7); this.fx('boom', { x: t.x, z: t.z, r: 2.2, c: 0x9a7a4a }); } if (spl) { this.fx('boom', { x: t.x, z: t.z, r: 2.3, c: 0xff8a3a }); this.area(e.team, t.x, t.z, 2.5, o => this.dmg(e, o, spl, 'abl')); } };
+    const spl = this.has(e, 'splash'), hit = () => { this.dmg(e, t, v, 'atk'); if (e.hero === 'jewel' && e.abl[1] && t.kind !== 'tower' && t.kind !== 'core') this.heal(e, e, e.mhp * [.03, .05, .1][e.abl[1] - 1] * (t.kind === 'hero' ? 1 : 1 / 3)); if (jolt) this.arc(e, e, t, 30 + e.lvl * 8 + .25 * e.bad + .2 * e.ap, 3, .8); if (e.kind === 'hero' && e.items.includes('anchor')) this.buff(t, 'slow', .22, 1.2); if (e.type === 'stumpjaw' && (e.atkN = (e.atkN || 0) + 1) % 4 === 0) { this.buff(t, 'stun', 1, .7); this.fx('boom', { x: t.x, z: t.z, r: 2.2, c: 0x9a7a4a }); } if (spl) { this.fx('boom', { x: t.x, z: t.z, r: 2.3, c: 0xff8a3a }); this.area(e.team, t.x, t.z, 2.5, o => this.dmg(e, o, spl, 'abl')); } };
     if (e.range > 3.5) this.projs.push({ id: this.next++, src: e, team: e.team, x: e.x, z: e.z, px: e.x, pz: e.z, homing: t, speed: e.kind === 'tower' || e.kind === 'core' ? 22 : 24, kind: e.kind === 'hero' ? 'shot-' + e.hero : 'shot-' + (e.type || e.kind), hit }); else hit();
   }
   nearest(e, r, f) { let b = null, bd = r; for (const o of this.ents) { if (o.dead || o.team === e.team || !this.canSee(e, o)) continue; const d = dist(e, o) - o.r; if (d < bd && (!f || f(o))) { bd = d; b = o; } } return b; }
@@ -276,7 +296,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (this.ents.length > 40 || T % 5 < DT) this.ents = this.ents.filter(e => !e.dead || e.kind === 'hero' || e.kind === 'core' || e.kind === 'tower' || T - e.deadT < .1);
   }
   runFx() {
-    for (const w of this.walls) w.t -= DT; this.walls = this.walls.filter(w => w.t > 0);
+    this.trails(); for (const w of this.walls) w.t -= DT; this.walls = this.walls.filter(w => w.t > 0);
     const due = this.timers.filter(q => (q.t -= DT) <= 0); if (due.length) { this.timers = this.timers.filter(q => q.t > 0); for (const q of due) q.f(); }
     for (const p of this.projs) this.runProj(p); this.projs = this.projs.filter(p => !p.done);
     for (const z of this.zones) {
@@ -397,6 +417,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (tw && (T - (h.towerHit || -9) < 1.2 || !tank) && !(near && near.hp / near.mhp < .2 && hpf > .5)) { this.go(h, h.x - dir * 8, h.z); this.useKit(h, near, 'poke', adv); return; }
     // fight
     let tgt = null, bs = 1e9; for (const e of foes) { const s = dist(e, h) * .9 + e.hp / e.mhp * 9; if (s < bs) { bs = s; tgt = e; } }
+    if (h.trail && tgt) { const q = Math.atan2(h.z - tgt.z, h.x - tgt.x) + 1.5; this.go(h, tgt.x + Math.cos(q) * 1.4, tgt.z + Math.sin(q) * 1.4); return; }
     if (tgt) {
       const d = dist(tgt, h) || .01, dive = this.underTower(h, tgt.x, tgt.z, -h.range + 1), low = tgt.hp / tgt.mhp < .35; const brave = h.team === (this.captain ? this.captain.team : -1) ? .92 : [1.35, .92, .85][this.diff];
       if ((adv > brave || (low && adv > .6)) && (!dive || (low && hpf > .55)) && d < 13) { this.useKit(h, tgt, 'fight', adv); if (h.dash) return; const kite = h.range > 5 && d < h.range * .55 && h.atkT > .15; if (kite && !this.has(h, 'root')) this.go(h, h.x - (tgt.x - h.x) / d * 4, h.z - (tgt.z - h.z) / d * 4); else h.cmd = { t: 'attack', on: tgt }; return; }

@@ -294,6 +294,19 @@ const HEROES = {
       { n: 'Final Demand', d: L => `Call in one hero's debt after 0.6s: ${[150, 240, 330][L]} damage plus ${[22, 34, 46][L]} for each coin on them. If it defeats them you collect 100 extra gold.`, type: 'unit', range: 10, mp: [90, 105, 120], cd: [72, 60, 48], ai: { k: 'exec', range: 10, at: .6, ult: 1 },
         cast(s, h, L, a) { const e = a.unit; s.fx('demand', { id: e.id, x: e.x, z: e.z, t: .6 }); s.buff(e, 'reveal', 1, 1); s.after(.6, () => { if (e.dead) return; const n = s.coins(h, e); e.coinU = 0; s.fx('payday', { x: e.x, z: e.z, n }); s.dmg(h, e, [150, 240, 330][L] + .6 * h.bad + .4 * h.ap + n * [22, 34, 46][L], 'abl'); if (e.dead) s.give(h, 100, true); }); } },
     ] },
+  jewel: {
+    tip: 'Throw your sword into a crowd, then plant the other and run rings around them. The glowing path is where the swords come up.',
+    name: 'Jewel Blade', title: 'the Twin Edge', role: 'Assassin', hard: 2, mana: [240, 20, 4, .3],
+    blurb: 'Elf-born, trained in shadow, sworn to two swords. Cuts deep, heals on every cut, and never runs in a straight line by accident.',
+    hp: 600, hpL: 85, ad: 58, adL: 4.9, as: .9, range: 2.4, ms: 6.5, armor: 23, armorL: 3, regen: 5, scale: 1.05,
+    ab: [
+      { n: 'Blade Cyclone', d: L => `Throw a sword that whirls round an enemy hero for ${[.5, 1, 1.5][L]}s, leaping to other heroes close by. Then they bleed for ${[.5, 1, 1.5][L]}s.`, type: 'unit', range: 9, mp: [55, 65, 75], cd: [10, 9, 8], ai: { k: 'exec', range: 9, at: 1.01 },
+        cast(s, h, L, a) { const seen = new Set(), e = a.unit; s.proj({ src: h, x: h.x, z: h.z, homing: e, speed: 30, kind: 'jblade', hit: () => s.cyclone(h, e, L, seen) }); } },
+      { n: 'Thirsting Edge', d: L => `Every attack on a hero heals you for ${[3, 5, 10][L]}% of your health. A third as much from anything else.`, type: 'passive', cd: [0, 0, 0], ai: {} },
+      { n: 'Third Cut', d: L => `Every third attack is a critical strike with ${[100, 200, 300][L]}% extra damage.`, type: 'passive', cd: [0, 0, 0], ai: {} },
+      { n: 'Earthbound Blade', d: L => `Stab a sword into the ground and run: your path is marked for ${[3, 3.5, 4][L]}s. Then swords burst from the whole path for ${[300, 400, 500][L]}% of your attack damage.`, type: 'self', r: 3, mp: [90, 105, 120], cd: [80, 68, 56], ai: { k: 'near', r: 6, ult: 1 },
+        cast(s, h, L) { const t = [3, 3.5, 4][L]; h.trail = { t, L, pts: [[h.x, h.z]] }; s.buff(h, 'haste', .25, t); s.fx('stab', { id: h.id, x: h.x, z: h.z, t }); } },
+    ] },
 };
 const HERO_IDS = ['bram', 'edrik', 'orla']; HERO_IDS.push(...Object.keys(HEROES).filter(h => !HERO_IDS.includes(h))); // mages first
 
@@ -338,6 +351,7 @@ const PLANS = (() => {
     jory: { std: P('siphon coffer hammer trowel anchor', [0, 2, 1], 'In and out with a jolt each time, and enough health to try again.', 'Has to keep moving. Slows and roots ruin the rhythm.'), dmg: P('hammer siphon trowel hammer trowel', [0, 2, 1], 'Every charged hit tears through a group.', 'Thin for a close-up fighter. Pick your moment to go in.'), tank: P('coffer siphon coffer anchor coffer', [1, 0, 2], 'Can stay in the live water while the eels do the work.', 'The jolts are small. Strong single heroes will outlast you.') },
     ebba: { std: P('coffer anchor hammer coffer siphon', [0, 2, 1], 'Shoves, blocks and still hits hard enough to be noticed.', 'Slow to finish anyone who runs.'), dmg: P('hammer siphon hammer anchor trowel', [0, 2, 1], 'The gate becomes a weapon, and the charge starts kills.', 'You go in first without the health for it. High Water has to be ready.'), tank: P('coffer coffer anchor coffer anchor', [2, 1, 0], 'The safest place on the map is behind you.', 'Harmless on your own. If your friends are weak, so are you.') },
     magnus: { std: P('trowel siphon coffer hammer trowel', [0, 2, 1], 'Coins pile up quickly, and there is some health to hide behind.', 'Short on escapes. Quick Count is all you have.'), dmg: P('trowel hammer trowel hammer siphon', [0, 2, 1], 'Final Demand on a hero covered in coins is a death sentence.', 'Anyone who jumps on you will usually win.'), tank: P('coffer siphon coffer anchor trowel', [1, 2, 0], 'Holds a causeway with toll lines and survives an ambush.', 'Coins stack slowly, so the Demand is a small bill.') },
+    jewel: { std: P('siphon hammer coffer trowel hammer', [0, 1, 2], 'Heals on every cut, with health to stay in the fight.', 'Has to reach people. Roots and slows hurt.'), dmg: P('hammer trowel hammer trowel siphon', [0, 2, 1], 'Third cuts and the sword path finish almost anyone.', 'Very thin. A missed ultimate leaves you exposed.'), tank: P('coffer siphon anchor coffer hammer', [1, 0, 2], 'Heals so much that he is hard to put down.', 'Loses the sudden kills.') },
   };
   const PURE = { ap: 'level lens level baro level', ad: 'hammer trowel siphon hammer trowel' };
   for (const id in HEROPLANS) {
@@ -349,4 +363,4 @@ const PLANS = (() => {
   }
   return HEROPLANS;
 })();
-if (typeof module !== 'undefined') module.exports = { STANCE, PLANS, PLAN_KINDS, PLAN_NAMES, MAP, laneZ, TEAM_NAMES, TIDE, ROCKS, HOUSES, REEDS, CAMPS, WILD, LOOKOUTS, TRAILS, TREES, edge, SPIKES, HEROES, HERO_IDS, ITEMS };
+if (typeof module !== 'undefined') module.exports = { STANCE, PLANS, PLAN_KINDS, PLAN_NAMES, MAP, laneZ, TEAM_NAMES, TIDE, ROCKS, HOUSES, REEDS, CAMPS, WILD, LOOKOUTS, TRAILS, TREES, segD, edge, SPIKES, HEROES, HERO_IDS, ITEMS };
