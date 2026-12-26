@@ -12,7 +12,7 @@ const TP = { wait: 3, cd: 75 }; // teleport to your own towers: channel seconds,
 const xpNeed = l => 90 + l * 46;
 
 class Game {
-  constructor({ teams, player = null, friend = null, diff = 1, seed = 1, demo = null }) {
+  constructor({ teams, player = null, others = [], diff = 1, seed = 1, demo = null }) {
     this.demo = demo; this.seed = seed >>> 0; this.t = 0; this.next = 1; this.ents = []; this.projs = []; this.zones = []; this.timers = []; this.walls = []; this.events = []; this.wards = [];
     this.diff = diff; this.over = null; this.wave = 0; this.waveT = 6; this.kills = [0, 0]; this.lamp = [0, 0]; this.first = false;
     this.goal = [{ lane: 0, t: 0 }, { lane: 1, t: 0 }];
@@ -29,7 +29,7 @@ class Game {
     this.heroes = [];
     teams.forEach((ids, team) => ids.forEach((id, i) => {
       const D = HEROES[id], h = this.add({ pk: Object.fromEntries(D.ab.flatMap((A, k) => A.p ? [[A.p, k]] : [])), kind: 'hero', hero: id, D, team, slot: i, x: 0, z: 0, r: .8 * D.scale, hp: 1, ad: 1, as: 1, range: D.range, armor: 0, ms: D.ms });
-      Object.assign(h, { lvl: 1, xp: 0, gold: 450, items: [], abl: [0, 0, 0, 0], cd: [0, 0, 0, 0], pts: 1, k: 0, d: 0, a: 0, cs: 0, dealt: 0, hitBy: {}, bot: ![player, friend].some(q => q && q.team === team && q.slot === i), thinkT: this.rnd() * .3, streak: 0, wards: 1, wardT: WARD.every, lane: i % 2, cmd: { t: 'stop' }, queue: [], inb: [], ls: 0, cdr: 0, atkN: 0 });
+      Object.assign(h, { lvl: 1, xp: 0, gold: 450, items: [], abl: [0, 0, 0, 0], cd: [0, 0, 0, 0], pts: 1, k: 0, d: 0, a: 0, cs: 0, dealt: 0, hitBy: {}, bot: ![player, ...others].some(q => q && q.team === team && q.slot === i), thinkT: this.rnd() * .3, streak: 0, wards: 1, wardT: WARD.every, lane: i % 2, cmd: { t: 'stop' }, queue: [], inb: [], ls: 0, cdr: 0, atkN: 0 });
       this.heroes.push(h); this.stats(h); h.hp = h.mhp; this.home(h); if (!h.bot && player.team === team && player.slot === i) { this.player = this.captain = h; } // lead: whose side the bots treat as the player's; the same on both devices online
     }));
     this.camps = CAMPS.map(([x, z, type, n]) => ({ x, z, type, n, t: 28, alive: 0, up: [false, false], back: [28, 28], list: [] }));

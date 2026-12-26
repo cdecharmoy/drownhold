@@ -23,7 +23,7 @@
   function guideSheet(id, back) { // every hero, or the six in this match
     const ids = G ? G.heroes.filter(h => !h.dummy).map(h => h.hero) : HERO_IDS; sheet(`<div class="head"><h2>Hero guide</h2>${back ? '<button class="link" data-back="1">Back to the story</button>' : ''}<button class="x" aria-label="Close">×</button></div><div class="tabs">${ids.map((h, i) => `<button data-h="${h}" class="${h === id ? 'on' : ''} ${G ? 't' + G.heroes[i].team : ''}" aria-label="${HEROES[h].name}"><img src="${View.faces[h]}" alt=""></button>`).join('')}</div>${G || link ? '' : `<button class="main try" data-demo="${id}">Try ${HEROES[id].name.split(' ')[0]}</button>`}${guideHtml(id, G && G.heroes.find(h => h.hero === id && h.team === G.player.team))}<p class="note">Bigger numbers come with each ability level. Every hero also jumps in health and damage at levels ${SPIKES.join(', ')}.</p>`, false, d => { if (d.demo) demoSheet(d.demo, () => guideSheet(d.demo, back)); else if (d.back) back(); else if (d.h) guideSheet(d.h, back); }); card.classList.add('guide'); card.scrollTop = 0;
   }
-  function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); stageHero(id); why(); if (link) { if (ready && taken() === id) ready = false; tell(); } lobby(); }
+  function pick(id) { hero = id; store.set('hero', id); abSel = 0; const D = HEROES[id]; $('pName').textContent = D.name; $('pRole').textContent = `${D.title}. ${D.role}, ${['easy', 'medium', 'tricky'][D.hard - 1]} to play. ${nature(id)}`; $('pBlurb').textContent = D.blurb + (D.passive ? ` ${D.passive.n}: ${D.passive.d}` : ''); $('pAb').innerHTML = D.ab.map((A, i) => `<button data-i="${i}" aria-label="${A.n}">${ICON[id][i]}</button>`).join(''); for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === id); showAb(0); stageHero(id); why(); if (link) { if (ready && taken().has(id)) ready = false; tell(); } lobby(); }
   function stageHero(id) { if (!Models.waiting(id)) return View.showHero(id); View.hideHero(); Models.need(id).then(() => { if (hero === id) View.showHero(id); }); }
   const why = () => { $('why').textContent = STORY[hero][SIDES[side].id]; };
   function setSide(s) { side = s; store.set('side', s); body.classList.toggle('dark-side', s === 1); for (const b of $('sides').querySelectorAll('button')) { b.classList.toggle('on', +b.dataset.s === s); b.setAttribute('aria-pressed', +b.dataset.s === s); } View.setSide(s); why(); }
@@ -31,23 +31,34 @@
   function setDiff(d) { diff = d; store.set('diff', d); for (const b of $('diff').children) b.classList.toggle('on', +b.dataset.d === d); }
   function stageBox() { const r = $($('menu').hidden ? 'stageArea' : 'menuStage').getBoundingClientRect(); box = { x: r.left, y: r.top, w: Math.max(60, r.width), h: Math.max(60, r.height) }; }
   function screen(name) { $('menu').hidden = name !== 'menu'; $('pick').hidden = name !== 'pick'; body.classList.toggle('at-pick', !!name); if (name === 'menu') $('featured').innerHTML = `<b>${HEROES[hero].name}</b>${HEROES[hero].title}`; if (name) stageBox(); }
-  /* your team fills as you choose; the enemy stays hidden until the versus screen */
+  /* your team fills as you choose; the enemy stays hidden until the versus screen, unless a friend is on it */
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   function slots() {
-    const slot = (id, tag, cls = '') => `<span class="${cls}">${id ? `<img src="${View.faces[id]}" alt="">` : '<i>?</i>'}<small>${tag}</small></span>`, mate = link && other && other.pick;
-    $('usSlots').innerHTML = slot(!link || chosen ? hero : null, 'You', 'me') + slot(mate, link ? 'Friend' : 'Bot') + slot(null, 'Bot');
-    $('foeSlots').innerHTML = slot(null, 'Enemy').repeat(3);
+    const slot = (id, tag, cls = '') => `<span class="${cls}">${id ? `<img src="${View.faces[id]}" alt="">` : '<i>?</i>'}<small>${esc(tag)}</small></span>`;
+    const list = link ? others() : [], us = list.filter(p => p.side === side), them = list.filter(p => p.side !== side), friend = p => slot(p.pick, p.name || 'Friend');
+    $('usSlots').innerHTML = slot(!link || chosen ? hero : null, 'You', 'me') + us.slice(0, 2).map(friend).join('') + slot(null, 'Bot').repeat(Math.max(0, 2 - us.length));
+    $('foeSlots').innerHTML = them.slice(0, 3).map(friend).join('') + slot(null, 'Enemy').repeat(Math.max(0, 3 - them.length));
   }
 
-  function lineUp(friend) { // every hero in a match is different: the bots fill in from what is left
-    const pool = HERO_IDS.filter(h => h !== hero && h !== friend).sort(() => Math.random() - .5), melee = h => HEROES[h].range < 4, take = f => { const i = Math.max(0, pool.findIndex(f)); return pool.splice(i, 1)[0]; };
-    const mates = [friend || take(h => melee(h) !== melee(hero)), take(() => true)], foes = [take(melee), take(h => !melee(h)), take(() => true)];
-    const us = [hero, ...mates]; return { teams: side ? [foes, us] : [us, foes], side, diff, seed: Math.random() * 1e9 | 0 };
+  /* humans: [{ side, pick }]. Every hero in a match is different: the bots fill in from what is left, mixing close and ranged fighters. */
+  function lineUp(humans) {
+    const pool = HERO_IDS.filter(h => !humans.some(p => p.pick === h)).sort(() => Math.random() - .5), melee = h => HEROES[h].range < 4;
+    const teams = [0, 1].map(t => {
+      const list = humans.filter(p => p.side === t).map(p => p.pick);
+      while (list.length < 3) { const i = pool.findIndex(h => !list.some(melee) ? melee(h) : list.every(melee) ? !melee(h) : true); list.push(pool.splice(Math.max(0, i), 1)[0]); }
+      return list;
+    });
+    return { teams, diff, seed: Math.random() * 1e9 | 0 };
   }
-  function begin() { hangUp(); Sound.start(); startMatch(lineUp(), 0); }
+  function begin() { hangUp(); Sound.start(); const m = lineUp([{ side, pick: hero }]); startMatch({ ...m, humans: [{ at: side * 3 }] }, side * 3); }
 
-  function startMatch(m, slot) { // slot: which of the side's heroes is yours; 1 is the friend who joined
-    G = new Game({ teams: m.teams, player: { team: m.side, slot: 0 }, friend: link ? { team: m.side, slot: 1 } : null, diff: m.diff, seed: m.seed }); const i = m.side * 3; if (link) { G.player = G.heroes[i + slot]; net = Lockstep(G, i + slot, i + 1 - slot, d => link.send(d)); } const p = G.player; hero = p.hero; want = 'stop'; stall = 0; told = false; opened = false;
-    if (link) { const f = G.heroes[i + 1 - slot]; G.friend = f.id; G.friendName = pal || f.D.name.split(' ')[0]; }
+  /* m: the line-up, plus humans [{ at, name }] and captain (the host's hero, or null when friends face each other). at: your place in G.heroes */
+  function startMatch(m, at) {
+    const seat = i => ({ team: i / 3 | 0, slot: i % 3 }), rest = m.humans.filter(h => h.at !== at);
+    G = new Game({ teams: m.teams, player: seat(at), others: rest.map(h => seat(h.at)), diff: m.diff, seed: m.seed });
+    G.friends = new Map(rest.map(h => [G.heroes[h.at].id, h.name || G.heroes[h.at].D.name.split(' ')[0]]));
+    if (link) { G.captain = m.captain === null ? null : G.heroes[m.captain]; net = Lockstep(G, at, m.humans.map(h => h.at), d => link.send(d), { delay: m.humans.length > 2 ? 8 : NET_DELAY, host: m.host }); }
+    const p = G.player; hero = p.hero; want = 'stop'; stall = 0; told = false; opened = false;
     for (const h of G.heroes) Models.need(h.hero); // the planning minute covers the download
     Turn.set(true);
     View.start(G); View.resize(); screen(null); $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = 0; closeSheet(); paused = true; versus(() => { planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350); });
@@ -80,7 +91,7 @@
   function versus(then) {
     const me = G.player, el = $('vs'), token = vsNow = {}, at = performance.now();
     const team = t => G.heroes.filter(h => h.team === t).sort((a, b) => (b === me) - (a === me));
-    const half = t => `<div class="team t${t}"><h2>${SIDES[t].name}</h2><div>${team(t).map(h => `<figure data-h="${h.hero}" class="${h === me ? 'me' : ''}"><img src="${View.faces[h.hero]}" alt=""><figcaption><b>${h.D.name}</b>${h === me ? 'You' : h.id === G.friend ? G.friendName : h.D.role}</figcaption></figure>`).join('')}</div></div>`;
+    const half = t => `<div class="team t${t}"><h2>${SIDES[t].name}</h2><div>${team(t).map(h => `<figure data-h="${h.hero}" class="${h === me ? 'me' : ''}"><img src="${View.faces[h.hero]}" alt=""><figcaption><b>${h.D.name}</b>${h === me ? 'You' : esc(G.friends.get(h.id) || h.D.role)}</figcaption></figure>`).join('')}</div></div>`;
     el.innerHTML = half(me.team) + '<strong>VS</strong>' + half(1 - me.team) + `<footer><em><i></i></em><p>${STORY[me.hero][SIDES[me.team].id]}</p><span>Raising the gates</span></footer>`; el.hidden = false;
     let n = 0, ready = false; const bar = el.querySelector('footer i'), total = G.heroes.length;
     const finish = () => { if (vsNow !== token) return; endVs(); then(); };
@@ -88,66 +99,123 @@
     Promise.race([Promise.all(each), new Promise(r => setTimeout(r, 12000))]).then(() => { if (vsNow !== token) return; ready = true; el.querySelector('footer span').textContent = 'Tap to continue'; setTimeout(finish, Math.max(1200, 5000 - (performance.now() - at))); });
     el.onclick = () => { if (ready) finish(); };
   }
-  /* ---- playing with a friend ---- */
-  /* One link lasts the whole session: after a match both return to the pick screen, still connected. */
+  /* ---- playing with friends: up to three a side ---- */
+  /* One link lasts the whole session: after a match everyone returns to the pick screen, still connected. */
   const invite = () => new URLSearchParams(location.hash.slice(1)).get('join');
-  /* Two steps: connect first, then both choose a hero on the pick screen and tap Ready. */
-  let hosting = false, joined = false, ready = false, chosen = false, other = null; // chosen: you have tapped a hero for this match; nothing carries over from the last one // other: the friend's current hero and whether they locked it in
-  const taken = () => link && other && other.ready ? other.pick : null; // no hero twice in a match: whoever locks in first keeps it
-  let pal = ''; // the friend's name for this match
-  const tell = () => { if (link && joined) link.send({ pick: chosen ? hero : null, ready, name: store.get('name', '') }); };
-  function lobby() { // what the pick screen offers, alone or with a friend
+  /* Two steps: connect first, then everyone picks a side and a hero and taps Ready. The host starts the match.
+     The host keeps the list of guests and sends it round; a guest only ever says what it has chosen itself. */
+  let hosting = false, joined = false, ready = false, chosen = false, // chosen: you have tapped a hero for this match; nothing carries over from the last one
+    crew = [], myId = 0, seated = false, playing = false, code = '';
+  const guests = new Map(); // host: id -> { id, name, side, pick, ready, at (place in the running match) }
+  const others = () => hosting ? [...guests.values()] : crew.filter(p => p.id !== myId);
+  const taken = () => new Set(link ? others().filter(p => p.ready).map(p => p.pick) : []); // no hero twice in a match: whoever locks in first keeps it
+  const whoIs = p => p.name || (p.id ? `Friend ${p.id}` : 'Your host');
+  const mine = () => ({ name: store.get('name', ''), side, pick: chosen ? hero : null, ready });
+  function share() {
+    const all = [{ id: 0, ...mine() }, ...guests.values()].map(({ id, name, side, pick, ready }) => ({ id, name, side, pick, ready }));
+    for (const id of guests.keys()) link.send({ lobby: all, you: id, playing: !!(net && G && !G.over) }, id);
+  }
+  const tell = () => { if (!link) return; if (hosting) share(); else if (seated) link.send({ hello: mine() }); };
+  const everyoneReady = () => ready && guests.size > 0 && others().every(p => p.ready);
+  function lobby() { // what the pick screen offers, alone or with friends
     $('demoBtn').hidden = !!(link || invite());
-    const guest = link ? !hosting : !!invite(), t = taken(), clash = chosen && t === hero, name = id => HEROES[id].name.split(' ')[0];
-    $('play').textContent = !link ? guest ? 'Join your friend' : 'Lock in' : !joined ? 'Waiting for friend' : !chosen ? 'Choose a hero' : clash ? `${name(hero)} is taken` : ready ? 'Ready. Tap to change' : 'Ready';
+    const guest = link ? !hosting : !!invite(), t = taken(), clash = chosen && t.has(hero), name = id => HEROES[id].name.split(' ')[0], list = link ? others() : [], split = list.some(p => p.side !== side);
+    const waiting = list.filter(p => !p.ready);
+    $('play').textContent = !link ? guest ? 'Join your friend' : 'Lock in' : !joined ? 'Waiting for friends' : !chosen ? 'Choose a hero' : clash ? `${name(hero)} is taken` : !ready ? 'Ready' : !hosting ? 'Ready. Tap to change' : waiting.length ? `Waiting for ${waiting.length > 1 ? `${waiting.length} friends` : whoIs(waiting[0])}` : 'Start match';
     $('play').disabled = !!link && (!joined || !chosen || clash);
     for (const b of $('roster').children) b.classList.toggle('on', b.dataset.h === hero && (!link || chosen));
-    $('diff').hidden = $('sides').hidden = guest; $('friendBtn').hidden = !Link.available || guest; $('back').setAttribute('aria-label', link ? 'Stop playing together' : 'Back to the home screen'); $('back').textContent = link ? '×' : '‹';
-    for (const b of $('roster').children) { const theirs = !!link && !!other && b.dataset.h === other.pick; b.classList.toggle('theirs', theirs); b.classList.toggle('taken', b.dataset.h === t); b.title = theirs ? 'Your friend’s choice' : ''; }
+    $('diff').hidden = guest || split; $('sides').hidden = guest && !link; $('friendBtn').hidden = !Link.available || guest; $('inviteBtn').hidden = !(link && hosting && guests.size < 5); $('back').setAttribute('aria-label', link ? 'Stop playing together' : 'Back to the home screen'); $('back').textContent = link ? '×' : '‹';
+    for (const b of $('roster').children) { const theirs = list.some(p => p.pick === b.dataset.h); b.classList.toggle('theirs', theirs); b.classList.toggle('taken', t.has(b.dataset.h)); b.title = theirs ? 'A friend’s choice' : ''; }
     slots(); $('note').hidden = !link && !guest; $('nm').hidden = !link && !guest;
-    const who = other && other.name || 'Your friend', them = !other ? 'Your friend is not on this screen yet.' : !other.pick ? `${who} is choosing.` : other.ready ? `${who} is ready as ${name(other.pick)}.` : `${who} is looking at ${name(other.pick)}.`;
-    $('note').textContent = !link || !joined ? `Step 1 of 2: ${guest ? 'connecting to your friend…' : 'waiting for your friend to join.'}` : `Step 2 of 2: ${clash ? 'your friend has this hero, choose another.' : ready ? `you are in as ${name(hero)}.` : chosen ? 'tap Ready, or choose another hero.' : 'choose your hero, then tap Ready.'} ${them}`;
+    const names = l => l.map(whoIs).join(', '), done = list.filter(p => p.ready), them = !list.length ? '' : `${done.length ? `Ready: ${names(done)}.` : ''} ${waiting.length ? `Still choosing: ${names(waiting)}.` : ''}`;
+    body.classList.toggle('lobby', !!link);
+    $('note').textContent = !link || !joined ? `Step 1 of 2: ${guest ? 'connecting to your friend…' : 'waiting for your friends to join.'}` : playing && !hosting ? 'A match is on. You will join the next one.' : `Step 2 of 2: ${clash ? 'a friend has this hero, choose another.' : ready ? `you are in as ${name(hero)}.` : chosen ? 'tap Ready, or choose another hero.' : 'choose a side and a hero, then tap Ready.'} ${them}`;
   }
-  function hangUp() { if (link) link.close(); link = null; net = null; other = null; joined = ready = chosen = false; lobby(); }
-  function aloneNow(why) { // the friend is gone: a bot takes their hero and you play on
+  const changed = () => { lobby(); tell(); };
+  function chooseSide(s) {
+    if (s === side) return;
+    if (link && others().filter(p => p.side === s).length >= 3) { Sound.play('no'); return; }
+    ready = false; setSide(s); if (link) changed();
+  }
+  function hangUp() { if (link) link.close(); link = null; net = null; guests.clear(); crew = []; joined = ready = chosen = seated = playing = false; lobby(); }
+  function aloneNow(why) { // the connection is gone: bots take the other heroes and you play on
     if (G && net && !G.over) { for (const i of G.humans) { const h = G.heroes[i]; if (h !== G.player) { h.bot = true; h.thinkT = 0; h.hold = false; } } G.captain = G.player; if (!G.started) { G.started = true; if (G.player.auto) G.levelBot(G.player); } }
     if (G) say(why);
     hangUp();
   }
-  function maybeStart() { // host only: starts once both are ready with different heroes
-    if (!hosting || !ready || !other || !other.ready || other.pick === hero) return;
-    const m = lineUp(other.pick); pal = other.name; ready = chosen = false; other = null; link.send({ match: m }); closeSheet(); startMatch(m, 0);
+  function lose(id, why) { // host: a guest has gone; everyone swaps them for a bot on the same tick
+    const p = guests.get(id); if (!p) return; guests.delete(id); joined = guests.size > 0;
+    if (net && G && !G.over && p.at !== undefined) {
+      const drop = { drop: p.at, tick: net.heard(p.at) }; net.receive(drop); for (const q of guests.values()) if (q.at !== undefined) link.send(drop, q.id);
+      say(`${whoIs(p)} ${why}. A bot took over.`);
+    }
+    changed();
+  }
+  function start() { // host only, once everyone is ready
+    const all = [{ id: 0, ...mine() }, ...guests.values()], m = lineUp(all), n = [0, 0];
+    for (const p of all) p.at = p.side * 3 + n[p.side]++;
+    for (const p of guests.values()) p.at = all.find(q => q.id === p.id).at;
+    const split = all.some(p => p.side !== side), host = all[0].at;
+    Object.assign(m, { humans: all.map(p => ({ at: p.at, name: p.name })), host, captain: split ? null : host, diff: split ? 1 : diff }); // friends facing each other get equal bots
+    for (const p of guests.values()) { link.send({ match: m, at: p.at }, p.id); p.ready = false; p.pick = null; }
+    ready = chosen = false; closeSheet(); startMatch(m, host); share();
   }
   function play() {
-    if (link) { Sound.start(); if (!joined || !chosen || taken() === hero) return; ready = !ready; tell(); lobby(); maybeStart(); }
-    else if (invite()) joinMatch(); else begin();
+    if (link) {
+      Sound.start(); if (!joined || !chosen || taken().has(hero)) return;
+      if (hosting && everyoneReady()) return start();
+      ready = !ready; changed();
+    } else if (invite()) joinMatch(); else begin();
   }
   const notice = (title, text) => sheet(head(title) + `<p>${text}</p>`, true);
-  function connect(code, host) {
+  function fromGuest(d, id) { // host
+    const p = guests.get(id); if (!p) return;
+    if (d.hello) {
+      const h = d.hello, pickd = HEROES[h.pick] ? h.pick : null; let s = h.side === 1 ? 1 : 0;
+      if ((side === s) + [...guests.values()].filter(q => q !== p && q.side === s).length >= 3) { s = 1 - s; link.send({ seat: s }, id); }
+      Object.assign(p, { name: String(h.name || '').trim().slice(0, 12), side: s, pick: pickd, ready: !!(h.ready && pickd) });
+      if (p.ready && (ready && hero === pickd || [...guests.values()].some(q => q !== p && q.ready && q.pick === pickd))) { p.ready = false; link.send({ unready: 1 }, id); }
+      changed();
+    } else if (net && p.at !== undefined) { // their presses: ours to use, and to pass on
+      d.s = p.at; if (d.tick !== undefined) for (const q of guests.values()) if (q !== p && q.at !== undefined) link.send(d, q.id);
+      net.receive(d);
+    }
+  }
+  function fromHost(d) { // guest
+    if (d.full) { hangUp(); notice('That game is full', 'Six players are the most a match can hold.'); }
+    else if (d.seat !== undefined) { seated = true; ready = false; setSide(d.seat === 1 ? 1 : 0); changed(); }
+    else if (d.unready) { ready = false; changed(); }
+    else if (d.lobby) { crew = d.lobby.map(p => ({ id: p.id, name: String(p.name || '').slice(0, 12), side: p.side === 1 ? 1 : 0, pick: HEROES[p.pick] ? p.pick : null, ready: !!p.ready })); myId = d.you; playing = !!d.playing; if (ready && taken().has(hero)) ready = false; lobby(); }
+    else if (d.match) { ready = chosen = false; side = d.at / 3 | 0; body.classList.toggle('dark-side', side === 1); View.setSide(side); closeSheet(); startMatch(d.match, d.at); }
+    else if (net) net.receive(d);
+  }
+  function connect(to, host) {
     hangUp(); hosting = host;
     const on = {
-      open() { joined = true; if (host) closeSheet(); tell(); lobby(); },
-      data(d) {
-        if (d.pick !== undefined) { // the friend's choice; if both lock the same hero at once, the host keeps it
-          other = { pick: HEROES[d.pick] ? d.pick : null, ready: !!(d.ready && HEROES[d.pick]), name: String(d.name || '').trim().slice(0, 12) };
-          if (other && other.ready && ready && other.pick === hero) { if (host) other.ready = false; else ready = false; tell(); }
-          lobby(); maybeStart();
-        }
-        else if (!host && d.match) { pal = other ? other.name : ''; ready = chosen = false; other = null; side = d.match.side; body.classList.toggle('dark-side', side === 1); View.setSide(side); closeSheet(); startMatch(d.match, 1); }
-        else if (net) net.receive(d);
+      open(id) {
+        joined = true;
+        if (!host) { lobby(); return; }
+        const s = (side === 0) + [...guests.values()].filter(q => q.side === 0).length, t = (side === 1) + [...guests.values()].filter(q => q.side === 1).length;
+        const seat = (side ? t : s) < 3 ? side : 1 - side; // beside you while there is room
+        guests.set(id, { id, name: '', side: seat, pick: null, ready: false }); link.send({ seat }, id); if (!G) closeSheet(); changed();
       },
-      close() { if (G) aloneNow(G.over ? 'Your friend left' : 'Your friend left. A bot took over.'); else { hangUp(); notice('Your friend left', 'The connection closed. Close this to carry on.'); } },
+      data(d, id) { if (host) fromGuest(d, id); else fromHost(d); },
+      close(id) {
+        if (host) { lose(id, 'left'); return; }
+        if (G) aloneNow(G.over ? 'The host left' : 'The host left. Bots took over.'); else { hangUp(); notice('The host left', 'The connection closed. Close this to carry on.'); }
+      },
       error() { hangUp(); notice('Could not connect', host ? 'The meeting server did not answer. Check your signal and try again.' : 'Your friend’s game was not found. Ask them to keep it open and send a new link. Some mobile and office networks also block direct connections, so try Wi-Fi.'); },
     };
-    Link.open(code, host, on).then(l => { link = l; lobby(); }, () => on.error());
+    Link.open(to, host, on).then(l => { link = l; lobby(); }, () => on.error());
   }
-  function hostSheet() {
-    Sound.start(); steadyMath(); const code = Link.newCode(), url = `${location.origin}${location.pathname}${location.search}#join=${code}`; connect(code, true);
-    sheet(head('Play with a friend') + `<p><b>Step 1 of 2.</b> Send your friend this link and keep this page open. When they join, you both choose heroes. They play on your side, and the same link lasts for rematches.</p><div class="tip" style="word-break:break-all;user-select:text;-webkit-user-select:text">${url}</div><div class="list"><button class="main" data-a="send">Send the link</button></div>`, true, d => { if (d.a !== 'send') return; if (navigator.share) navigator.share({ title: 'Drownhold', url }).catch(() => { }); else navigator.clipboard.writeText(url).then(() => { card.querySelector('[data-a=send]').textContent = 'Copied'; }); });
+  function linkSheet() {
+    const url = `${location.origin}${location.pathname}${location.search}#join=${code}`;
+    sheet(head('Play with friends') + `<p><b>Step 1 of 2.</b> Send this link to up to five friends and keep this page open. Everyone picks a side and a hero: on one side you play together against bots, on opposite sides you play against each other. Start the match when everyone is ready. The same link lasts for rematches.</p><div class="tip" style="word-break:break-all;user-select:text;-webkit-user-select:text">${url}</div><div class="list"><button class="main" data-a="send">Send the link</button></div>`, true, d => { if (d.a !== 'send') return; if (navigator.share) navigator.share({ title: 'Drownhold', url }).catch(() => { }); else navigator.clipboard.writeText(url).then(() => { card.querySelector('[data-a=send]').textContent = 'Copied'; }); });
   }
+  function hostSheet() { Sound.start(); steadyMath(); code = Link.newCode(); connect(code, true); linkSheet(); }
   function joinMatch() { steadyMath(); connect(invite(), false); }
   function go() { // planning is over: spend the first ability point and open the gates
-    planT = 0; closeSheet(); const p = G.player; if (net) { act('ready'); say('Waiting for your friend to be ready'); } else { if (auto) G.levelBot(p); acc = 0; say(SIDES[side].start); } $('hint').textContent = `${HEROES[hero].name.split(' ')[0]} fights for the ${SIDES[side].short}. ${STORY[hero][SIDES[side].id]}`; $('hint').hidden = false; hintT = 6;
+    planT = 0; closeSheet(); const p = G.player; if (net) { act('ready'); say('Waiting for the others to be ready'); } else { if (auto) G.levelBot(p); acc = 0; say(SIDES[side].start); } $('hint').textContent = `${HEROES[hero].name.split(' ')[0]} fights for the ${SIDES[side].short}. ${STORY[hero][SIDES[side].id]}`; $('hint').hidden = false; hintT = 6;
   }
   /* ---- strategy: a minute before the match, and from the menu at any time ---- */
   const PLAN_TIME = 60; let planT = 0;
@@ -199,15 +267,16 @@
     const p = G.player, list = [p.team, 1 - p.team].flatMap(t => G.heroes.filter(h => h.team === t).sort((a, b) => (b === p) - (a === p))), key = list.map(h => h.hero).join();
     if (key !== boardKey) { boardKey = key; el.innerHTML = '<button aria-label="Close">×</button><table><thead><tr><th></th><th>Level</th><th>Kills</th><th>Deaths</th><th>Assists</th><th>Last hits</th><th>Items</th></tr></thead>' + [0, 3].map(i => `<tbody class="t${list[i].team}"><tr><th colspan="7">${i ? 'Enemy team' : 'Your team'}</th></tr>${list.slice(i, i + 3).map(h => `<tr${h === p ? ' class="you"' : ''}><td><img src="${View.faces[h.hero]}" alt=""><span></span></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</tbody>`).join('') + '</table>'; }
     el.querySelectorAll('tbody tr + tr').forEach((tr, i) => { const h = list[i], c = tr.cells, seen = h.team === p.team || h.vis[p.team], items = seen ? h.items.join() : '?';
-      set(c[0].lastChild, (h === p ? 'You' : h.id === G.friend && !h.bot ? G.friendName : h.D.name.split(' ')[0]) + (h.dead ? ` · ${Math.max(0, Math.ceil(h.respawn))}s` : '')); [h.lvl, h.k, h.d, h.a, h.cs].forEach((v, k) => set(c[k + 1], '' + v)); tr.classList.toggle('dead', h.dead);
+      set(c[0].lastChild, (h === p ? 'You' : !h.bot && G.friends?.get(h.id) || h.D.name.split(' ')[0]) + (h.dead ? ` · ${Math.max(0, Math.ceil(h.respawn))}s` : '')); [h.lvl, h.k, h.d, h.a, h.cs].forEach((v, k) => set(c[k + 1], '' + v)); tr.classList.toggle('dead', h.dead);
       if (c[6].dataset.k !== items) { c[6].dataset.k = items; c[6].innerHTML = seen ? h.items.map(id => `<i aria-label="${ITEMS[id].n}">${ITEM_ICON[id]}</i>`).join('') : '<small>Out of sight</small>'; } });
   }
   /* your two allies: face, name, health and mana. A friend comes first, in green. */
   let allyKey = null, allyEl = [];
   function allyCards() {
-    const list = G.heroes.filter(h => h.team === G.player.team && h !== G.player).sort((a, b) => (b.id === G.friend) - (a.id === G.friend)), key = list.map(h => h.hero + (h.id === G.friend && !h.bot ? '*' : '')).join();
-    if (key !== allyKey) { allyKey = key; $('allies').innerHTML = list.map(h => `<div class="${h.id === G.friend && !h.bot ? 'friend' : ''}"><img src="${View.faces[h.hero]}" alt=""><span><b></b><i class="h"><u></u></i><i class="m"><u></u></i></span></div>`).join(''); allyEl = [...$('allies').children]; }
-    list.forEach((h, k) => { const el = allyEl[k], [b, hp, mp] = el.lastChild.children; set(b, (h.id === G.friend && !h.bot ? G.friendName : h.D.name.split(' ')[0]) + (h.dead ? ` · ${Math.max(0, Math.ceil(h.respawn))}s` : '')); el.classList.toggle('dead', h.dead); hp.firstChild.style.width = `${h.dead ? 0 : h.hp / h.mhp * 100}%`; mp.hidden = !h.D.mana; if (h.D.mana) mp.firstChild.style.width = `${h.mana / h.mm * 100}%`; });
+    const pal = h => !h.bot && !!G.friends?.has(h.id);
+    const list = G.heroes.filter(h => h.team === G.player.team && h !== G.player).sort((a, b) => pal(b) - pal(a)), key = list.map(h => h.hero + (pal(h) ? '*' : '')).join();
+    if (key !== allyKey) { allyKey = key; $('allies').innerHTML = list.map(h => `<div class="${pal(h) ? 'friend' : ''}"><img src="${View.faces[h.hero]}" alt=""><span><b></b><i class="h"><u></u></i><i class="m"><u></u></i></span></div>`).join(''); allyEl = [...$('allies').children]; }
+    list.forEach((h, k) => { const el = allyEl[k], [b, hp, mp] = el.lastChild.children; set(b, (pal(h) ? G.friends.get(h.id) : h.D.name.split(' ')[0]) + (h.dead ? ` · ${Math.max(0, Math.ceil(h.respawn))}s` : '')); el.classList.toggle('dead', h.dead); hp.firstChild.style.width = `${h.dead ? 0 : h.hp / h.mhp * 100}%`; mp.hidden = !h.D.mana; if (h.D.mana) mp.firstChild.style.width = `${h.mana / h.mm * 100}%`; });
   }
   /* enemy card: what you can tell by looking. Only while that hero is in your sight; never gold, cooldowns or strategy. */
   let foeKey = null;
@@ -256,8 +325,11 @@
     requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) { View.drawStage(dt, box); return; }
     if (planT > 0) { planT -= dt; if (planT <= 0) go(); else for (const e of card.querySelectorAll('.planT')) { set(e, '' + Math.ceil(planT)); e.classList.toggle('soon', planT < 10); } }
     if (net && !G.over) { // online the match never pauses
-      acc = Math.min(.2, acc + dt * (G.over ? .5 : 1)); let ran = 0; while (acc >= DT && net.step()) { acc -= DT; ran++; } events(); if (G.started && !opened) { opened = true; say(SIDES[side].start); } stall = ran || acc < DT ? 0 : stall + dt; if (stall > 1.5 && !told) { told = true; say('Waiting for your friend'); } else if (!stall) told = false;
-      if (stall > 25) aloneNow('Lost your friend. A bot took over.'); else if (net.desync) aloneNow('The two games fell out of step. Playing on alone.'); }
+      acc = Math.min(.2, acc + dt * (G.over ? .5 : 1)); let ran = 0; while (acc >= DT && net.step()) { acc -= DT; ran++; } events(); if (G.started && !opened) { opened = true; say(SIDES[side].start); } stall = ran || acc < DT ? 0 : stall + dt; if (stall > 1.5 && !told) { told = true; say('Waiting for a friend'); } else if (!stall) told = false;
+      if (hosting) { // the host drops whoever has gone quiet or fallen out of step
+        const late = stall > 25 ? net.missing() : [];
+        for (const p of [...guests.values()]) if (late.includes(p.at) || net.bad.has(p.at)) { net.bad.delete(p.at); link.kick(p.id); lose(p.id, late.includes(p.at) ? 'lost the connection' : 'fell out of step'); stall = 0; }
+      } else if (stall > 32) aloneNow('Lost the connection. Bots took over.'); else if (net.desync) aloneNow('Your game fell out of step. Playing on alone.'); }
     if (!paused) { if (!net || G.over) { acc += dt * (G.over ? .5 : 1); while (acc >= DT) { G.tick(); acc -= DT; } events(); } keysMove(); aiming(); if (endT > 0 && (endT -= dt) <= 0) endSheet(); if (!G.demo) tips(dt); heat = Math.max(0, heat - dt * .12); }
     if (G.demo) demoHud();
     const still = paused && (!net || G.over); if (!still || View.stale || (idle += dt) >= .1) { idle = 0; View.frame(still ? 0 : dt, still ? 1 : Math.min(1, acc / DT)); } /* a frozen match is redrawn ten times a second, to spare the battery */ hud(); Sound.music(paused ? 0 : heat); if (sayT > 0) { if ((sayT -= dt) <= .4) $('say').classList.remove('on'); } else if (sayQ.length) { $('say').textContent = sayQ.shift(); $('say').classList.add('on'); sayT = 2.6; }
@@ -361,14 +433,14 @@
   }
   function endSheet() {
     const p = G.player, win = G.over.win === p.team, rec = store.get('rec', { w: 0, l: 0 }); rec[win ? 'w' : 'l']++; store.set('rec', rec);
-    const Z = SIDES[p.team]; sheet(`<h2>${win ? Z.win : Z.lose}</h2><p class="epi">${Z.epi[win ? 0 : 1]}</p><p>${win ? 'You won for' : 'You lost for'} the ${Z.short} in ${mmss(G.over.t)}. Your record is ${rec.w} won, ${rec.l} lost.</p><table><thead><tr><th>Hero</th><th>Level</th><th>K / D / A</th><th>Last hits</th><th>Damage</th></tr></thead><tbody>${G.heroes.map(h => `<tr class="t${h.team}${h === p ? ' you' : ''}"><td><img src="${View.faces[h.hero]}" alt="">${h === p ? 'You' : h.D.name}</td><td>${h.lvl}</td><td>${h.k} / ${h.d} / ${h.a}</td><td>${h.cs}</td><td>${Math.round(h.dealt / 100) / 10}k</td></tr>`).join('')}</tbody></table><div class="list">${link ? '<button class="main" data-a="next">Next match: choose heroes</button><button data-a="pick">Stop playing together</button>' : '<button class="main" data-a="again">Play again</button><button data-a="pick">Change hero or side</button>'}</div>`, false, d => { closeSheet(); if (d.a === 'again') begin(); else toPick(d.a === 'next'); });
+    const Z = SIDES[p.team]; sheet(`<h2>${win ? Z.win : Z.lose}</h2><p class="epi">${Z.epi[win ? 0 : 1]}</p><p>${win ? 'You won for' : 'You lost for'} the ${Z.short} in ${mmss(G.over.t)}. Your record is ${rec.w} won, ${rec.l} lost.</p><table><thead><tr><th>Hero</th><th>Level</th><th>K / D / A</th><th>Last hits</th><th>Damage</th></tr></thead><tbody>${G.heroes.map(h => `<tr class="t${h.team}${h === p ? ' you' : ''}"><td><img src="${View.faces[h.hero]}" alt="">${h === p ? 'You' : esc(G.friends?.get(h.id) || h.D.name)}</td><td>${h.lvl}</td><td>${h.k} / ${h.d} / ${h.a}</td><td>${h.cs}</td><td>${Math.round(h.dealt / 100) / 10}k</td></tr>`).join('')}</tbody></table><div class="list">${link ? '<button class="main" data-a="next">Next match: choose heroes</button><button data-a="pick">Stop playing together</button>' : '<button class="main" data-a="again">Play again</button><button data-a="pick">Change hero or side</button>'}</div>`, false, d => { closeSheet(); if (d.a === 'again') begin(); else toPick(d.a === 'next'); });
   }
 
   /* ---- boot ---- */
   /* Preview a .glb from this device: stays on this device, gone when the page closes */
   const picker = document.createElement('input'); picker.type = 'file'; let tried = null;
   function trySheet() { sheet(head('Try a hero model') + `<p>See a .glb file as ${HEROES[hero].name}, here and in a match. It stays on this device and is gone when you close the page.</p>${tried ? `<div class="tip">${tried}</div>` : ''}<div class="list"><button class="main" data-a="file">Choose a .glb file</button>${Models.has(hero) ? '<button data-a="turn">Turn it to face forward</button><button data-a="off">Back to the built-in hero</button>' : ''}</div>`, true, d => { if (d.a === 'file') { picker.value = ''; picker.click(); } else if (d.a === 'turn') { turned = (turned + 90) % 360; tryIt(); } else if (d.a === 'off') { Models.drop(hero); tried = null; refit(); trySheet(); } }); }
-  let buf = null, turned = 0; const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  let buf = null, turned = 0;
   function refit() { View.face(hero); for (const b of $('roster').children) if (b.dataset.h === hero) b.firstChild.src = View.faces[hero]; stageBox(); View.showHero(hero); }
   async function tryIt() { try { const r = await Models.load(hero, buf, { turn: turned }); tried = `<b>It works.</b> ${r.mb.toFixed(1)} MB, ${r.tris.toLocaleString('en')} triangles. ${r.clips.length ? `Animations found: ${r.clips.join(', ')}.` : 'No animations, so the whole figure will bob and lean.'}${r.mb > 5 || r.tris > 30000 ? ' That is heavy for a phone. Ask your tool for a smaller version.' : ''} Close this to look at it.`; refit(); } catch (e) { tried = `<b>That file did not load.</b> ${esc(e.message || e)}.`; } trySheet(); }
   picker.addEventListener('change', async () => { const f = picker.files[0]; if (!f) return; tried = 'Reading the file…'; trySheet(); buf = await f.arrayBuffer(); turned = 0; tryIt(); });
@@ -382,7 +454,7 @@
     $('top').addEventListener('pointerdown', e => { e.preventDefault(); board(); }); $('top').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); board(); } });
     $('board').addEventListener('click', e => { if (e.target.closest('button')) board(false); });
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
-    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) setSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = () => G.demo ? demoMenu() : menuSheet(); $('demoBtn').onclick = () => demoSheet(hero); $('dReset').onclick = () => { G.demoReset(); meter = null; }; $('dUp').onclick = () => G.demoLevel(G.player.lvl + 1); $('dDown').onclick = () => G.demoLevel(Math.max(1, G.player.lvl - 1)); $('dExit').onclick = () => toPick(); $('dMode').onclick = () => startDemo(G.player.hero, G.demo === 'dummy' ? 'wave' : 'dummy', G.player.lvl); $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
+    $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) chooseSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('inviteBtn').onclick = linkSheet; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = () => G.demo ? demoMenu() : menuSheet(); $('demoBtn').onclick = () => demoSheet(hero); $('dReset').onclick = () => { G.demoReset(); meter = null; }; $('dUp').onclick = () => G.demoLevel(G.player.lvl + 1); $('dDown').onclick = () => G.demoLevel(Math.max(1, G.player.lvl - 1)); $('dExit').onclick = () => toPick(); $('dMode').onclick = () => startDemo(G.player.hero, G.demo === 'dummy' ? 'wave' : 'dummy', G.player.lvl); $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
     setSide(side); pick(hero); setDiff(diff); screen(invite() ? 'pick' : 'menu'); clearInterval(tipT); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
   }
   window.SF = { get game() { return G; }, View, begin, startDemo, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
