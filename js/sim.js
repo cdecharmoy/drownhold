@@ -8,6 +8,7 @@ const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const HALF = MAP.base - 5;
 const DEMO = { hero: -6, dummy: 1, wave: 7 }; // where the demo stands things, along the north causeway
 const DUMMY = { name: 'Training dummy', role: 'Target', scale: 1, hp: 3000, hpL: 0, ad: 0, adL: 0, armor: 15, armorL: 0, ms: 0, as: 1, regen: 0, ab: [] };
+const TP = { wait: 3, cd: 75 }; // teleport to your own towers: channel seconds, then recharge
 const xpNeed = l => 90 + l * 46;
 
 class Game {
@@ -18,11 +19,11 @@ class Game {
     this.towers = [];
     for (const team of [0, 1]) {
       const d = team ? 1 : -1;
-      for (const lane of [0, 1]) for (const tier of [0, 1]) {
-        const x = d * (tier ? 41 : 19), z = laneZ(lane, x) + (lane ? 3 : -3);
-        this.towers.push(this.add({ kind: 'tower', team, lane, tier, x, z, r: 1.5, hp: tier ? 4200 : 3300, ad: tier ? 135 : 110, as: .85, range: 10.5, armor: 30 }));
+      for (const lane of [0, 1]) for (const tier of [0, 1, 2]) {
+        const x = d * TOWER_X[tier], z = laneZ(lane, x) + (lane ? 3 : -3);
+        this.towers.push(this.add({ kind: 'tower', team, lane, tier, x, z, r: 1.5, hp: TOWER_HP[tier], ad: TOWER_AD[tier], as: .85, range: 10.5, armor: 30 }));
       }
-      const c = this.add({ kind: 'core', team, x: d * MAP.base, z: 0, r: 3, hp: 6200, ad: 150, as: 1, range: 11, armor: 30, tier: 2 });
+      const c = this.add({ kind: 'core', team, x: d * MAP.base, z: 0, r: 3, hp: 6200, ad: 150, as: 1, range: 11, armor: 30, tier: 3 });
       this.towers.push(c); (this.cores = this.cores || [])[team] = c;
     }
     this.heroes = [];
@@ -66,7 +67,7 @@ class Game {
     if (e.kind === 'tower' || e.kind === 'core') return;
     if (e.boss && (k === 'stun' || k === 'root')) t *= .3;
     const b = e.buffs.find(b => b.k === k); if (b) { b.v = Math.max(b.v, v); b.t = Math.max(b.t, t); } else e.buffs.push({ k, v, t });
-    if (k === 'stun' || k === 'root') { e.recall = 0; if (k === 'stun') e.wind = 0; }
+    if (k === 'stun' || k === 'root') { e.recall = 0; e.tp = null; if (k === 'stun') e.wind = 0; }
   }
   has(e, k) { for (const b of e.buffs) if (b.k === k) return b.v; return 0; }
   drop(e, k) { e.buffs = e.buffs.filter(b => b.k !== k); }
@@ -136,8 +137,8 @@ class Game {
   }
   heal(src, e, v, quiet) { if (e.dead || e.kind === 'tower' || e.kind === 'core') return; const b = e.hp; e.hp = Math.min(e.mhp, e.hp + v); if (e.hp - b > 3 && !quiet) this.fx('heal', { x: e.x, z: e.z, id: e.id, v: e.hp - b }); }
   locked(e) { // outer tower first, then inner, then the core
-    if (e.kind === 'core') return !this.towers.some(t => t.team === e.team && t.tier === 1 && t.dead);
-    return e.tier === 1 && this.towers.some(t => t.team === e.team && t.lane === e.lane && t.tier === 0 && !t.dead);
+    if (e.kind === 'core') return !this.towers.some(t => t.team === e.team && t.tier === 2 && t.dead);
+    return e.tier > 0 && this.towers.some(t => t.team === e.team && t.lane === e.lane && t.tier === e.tier - 1 && !t.dead);
   }
   drawAggro(att, vic) { for (const t of this.towers) if (!t.dead && t.team === vic.team && dist(t, att) < t.range + att.r) { if (t.target !== att) { t.target = att; t.ramp = 0; } } }
   give(h, g, show) { h.gold += g; if (show) this.fx('gold', { id: h.id, x: h.x, z: h.z, v: Math.round(g) }); }
@@ -158,7 +159,7 @@ class Game {
       if (by && by.kind === 'hero') { by.cs++; this.give(by, g, true); this.drink(by, 12); }
       if (e.boss) { this.bossT = this.t + 9999; this.lamp[foe] = 75; for (const h of this.heroes) if (h.team === foe) { this.give(h, 160, true); this.xpTo(h, 120); } this.fx('say', { k: 'boss', team: foe }); }
     } else if (e.kind === 'hero') {
-      e.heat = 0; e.d++; e.respawn = 5 + e.lvl * 1.7 + this.t / 90; e.buffs = []; e.dash = null; e.shield = 0; e.plateT = 0; e.recall = 0;
+      e.heat = 0; e.d++; e.respawn = 5 + e.lvl * 1.7 + this.t / 90; e.buffs = []; e.dash = null; e.shield = 0; e.plateT = 0; e.recall = 0; e.tp = null;
       const helpers = this.heroes.filter(h => h.team === foe && e.hitBy[h.id] > this.t - 10); let killer = by && by.kind === 'hero' ? by : helpers.sort((a, b) => e.hitBy[b.id] - e.hitBy[a.id])[0];
       this.kills[foe]++; const w = t => this.heroes.reduce((n, h) => n + (h.team === t ? this.worth(h) : 0), 1), lead = clamp(w(e.team) / w(foe), .75, 1.6); // the side that is behind earns more
       const bounty = (190 + e.lvl * 12 + Math.min(4, e.streak) * 45) * lead; e.streak = 0;
@@ -177,7 +178,7 @@ class Game {
   proj(p) { p.gone = 0; p.seen = new Set(); p.team = p.src.team; p.px = p.x; p.pz = p.z; p.id = this.next++; this.projs.push(p); return p; }
   zone(z) { z.id = this.next++; z.next = 0; z.t0 = z.t; this.zones.push(z); return z; }
   dash(e, dx, dz, d, sp, o = {}) { e.dash = Object.assign({ dx, dz, left: d, sp, seen: new Set() }, o); e.wind = 0; e.recall = 0; e.face = Math.atan2(dz, dx); if (o.trail || o.hop) this.fx('dash', { id: e.id, hop: o.hop, t: d / sp }); }
-  knock(e, dx, dz, d, t) { if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.boss || e.kind === 'summon') return; e.dash = { dx, dz, left: d, sp: d / t, seen: new Set(), forced: 1 }; e.wind = 0; e.recall = 0; }
+  knock(e, dx, dz, d, t) { if (e.dead || e.kind === 'tower' || e.kind === 'core' || e.boss || e.kind === 'summon') return; e.dash = { dx, dz, left: d, sp: d / t, seen: new Set(), forced: 1 }; e.wind = 0; e.recall = 0; e.tp = null; }
   /* ---- Keystone Plating ---- */
   plating(e) { return e.plateT > this.t ? e.plates * [4, 6, 8][e.abl[1] - 1] : 0; } // armour on top of h.armor
   plate(h) { // one plate per hit taken; the fifth raises a shield, which soaks that same hit
@@ -237,7 +238,7 @@ class Game {
     const a = this.aim(h, i, x, z);
     if (A.type === 'unit') { const c = this.heroes.filter(e => this.foes(h.team, e) && e.vis[h.team] && dist(h, e) < A.range + 1).sort((p, q) => hyp(p.x - x, p.z - z) - hyp(q.x - x, q.z - z)); a.unit = unit && c.includes(unit) ? unit : c[0]; if (!a.unit) return false; }
     if (A.type !== 'self') h.face = Math.atan2(a.dz, a.dx);
-    h.cd[i] = A.cd[L] * (1 - h.cdr); h.recall = 0; h.wind = 0; if (i !== 2 || h.hero !== 'vesper') this.drop(h, 'invis');
+    h.cd[i] = A.cd[L] * (1 - h.cdr); h.recall = 0; h.tp = null; h.wind = 0; if (i !== 2 || h.hero !== 'vesper') this.drop(h, 'invis');
     if (h.items.includes('baro')) this.buff(h, 'haste', .2, 1.5);
     if (h.D.mana) { h.amp = h.D.passive && h.D.passive.hunger ? 1 + .2 * h.mana / h.mm : 1; h.mana -= this.cost(h, i); }
     if (h.D.passive && h.D.passive.stoke) { h.amp = 1; if (h.heat >= 3) { h.heat = 0; h.amp = 1.3; this.fx('stoked', { id: h.id, x: h.x, z: h.z }); } else h.heat = (h.heat || 0) + 1; }
@@ -265,7 +266,7 @@ class Game {
   orders(h) {
     for (const o of h.inb) if ((o.t -= DT) <= 0) { const f = ITEMS[o.id].from, k = o.up ? h.items.indexOf(f) : -1; if (k >= 0) h.items[k] = o.id; else h.items.push(o.id); this.stats(h); this.fx('buy', { id: h.id, item: o.id }); } if (h.inb.length) h.inb = h.inb.filter(o => o.t > 0);
     const id = h.queue[0]; if (!id) return; const f = ITEMS[id].from; if (f && h.inb.some(o => o.id === f) || h.inb.some(o => o.up) || this.full(h, id)) return; const p = this.price(h, id); if (h.gold < p) return;
-    h.gold -= p; h.queue.shift(); const bx = (h.team ? 1 : -1) * MAP.fountain, t = h.dead || h.inBase ? 1 : clamp(hyp(h.x - bx, h.z) / 24, 1.5, 6); h.inb.push({ id, t, up: !!(f && h.items.includes(f)) }); this.fx('courier', { id: h.id, t, item: id });
+    h.gold -= p; h.queue.shift(); const bx = (h.team ? 1 : -1) * MAP.fountain, t = h.dead || h.inBase ? 1 : clamp(hyp(h.x - bx, h.z) / 30, 1.5, 6); h.inb.push({ id, t, up: !!(f && h.items.includes(f)) }); this.fx('courier', { id: h.id, t, item: id });
   }
 
   /* ---- movement ---- */
@@ -290,6 +291,25 @@ class Game {
   settle(e) {
     for (const o of this.obst(e)) { const dx = e.x - o.x, dz = e.z - o.z, d = hyp(dx, dz) || .01, R = this.girth(o, e); if (d < R) { e.x = o.x + dx / d * R; e.z = o.z + dz / d * R; } }
 const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
+  }
+
+  /* ---- teleport to your own towers ---- */
+  canTp(h) { return !h.dead && !this.over && !h.dash && !(h.tpAt > this.t) && !this.has(h, 'stun') && !this.has(h, 'root'); }
+  teleport(h, id) { // no tower given: call it off
+    if (id === undefined) { h.tp = null; return false; }
+    const w = this.towers.find(t => t.id === id && t.team === h.team && !t.dead); if (!w || !this.canTp(h)) return false;
+    h.tp = { id, t: TP.wait }; h.cmd = { t: 'stop' }; h.wind = 0; h.recall = 0; h.hold = false; this.fx('tp', { id: h.id, x: h.x, z: h.z, to: id, t: TP.wait }); return true;
+  }
+  channel(h) {
+    const w = this.towers.find(t => t.id === h.tp.id && !t.dead); if (!w) { h.tp = null; return; }
+    if ((h.tp.t -= DT) > 0) return; const d = h.team ? 1 : -1, [x, z] = Nav.free(w.x + d * (w.r + 2), w.z + (h.slot - 1) * 1.4);
+    this.fx('puff', { x: h.x, z: h.z, r: 2.4, c: 0x9fe8ff }); h.x = h.px = x; h.z = h.pz = z; h.tp = null; h.tpAt = this.t + TP.cd; h.cmd = { t: 'stop' }; h.path = null; this.visT = 0; this.fx('tpin', { id: h.id, x, z });
+  }
+  botTp(h, hpf) { // skip the long walk: to the front tower of their causeway
+    if (h.tpAt > this.t || hpf < .7 || this.t < 40) return false; const lane = h.goLane !== undefined ? h.goLane : h.lane, dir = h.team ? -1 : 1;
+    const w = this.towers.filter(t => t.team === h.team && !t.dead && t.kind === 'tower' && t.lane === lane).sort((a, b) => b.x * dir - a.x * dir)[0];
+    if (!w || dist(h, w) < 48 || w.x * dir - h.x * dir < 20 || this.heroes.some(e => e.team !== h.team && !e.dead && e.vis[h.team] && dist(e, h) < 16)) return false;
+    return this.teleport(h, w.id);
   }
 
   /* ---- attacking ---- */
@@ -464,6 +484,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (hyp(h.x + fx, h.z) < 7) { h.towerHit = this.t; this.dmg({ kind: 'core', team: 1 - h.team, id: 0 }, h, 500 * DT, 'dot'); if (h.dead) return; }
     if (h.bot) { if ((h.thinkT -= DT) <= 0) { h.thinkT = [.5, .34, .22][h.team === (this.captain ? this.captain.team : -1) ? 1 : this.diff] * (.8 + this.rnd() * .4); this.think(h); if (h.dead) return; if (h.dash) return; } }
     if (h.recall > 0) { h.recall -= DT; if (h.recall <= 0) { h.recall = 0; this.fx('puff', { x: h.x, z: h.z, r: 2.4, c: 0xffffff }); this.home(h); h.cmd = { t: 'stop' }; this.fx('revive', { id: h.id, x: h.x, z: h.z }); } return; }
+    if (h.tp) { this.channel(h); return; }
     if (h.wind > 0) return; const c = h.cmd, root = this.has(h, 'root');
     if (c.t === 'dir') { // touch stick or keys, with optional held attack
       if (h.hold) { const t = this.pick(h); if (t && this.inRange(h, t) && h.atkT <= 0) { this.swing(h, t); return; } }
@@ -484,7 +505,7 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
   go(h, x, z) { h.cmd = { t: 'move', x, z }; }
   think(h) {
     const T = this.t, team = h.team, dir = team ? -1 : 1, hx = -dir * (MAP.fountain - 1), hpf = h.hp / h.mhp;
-    if (h.recall > 0) return; const mf = h.D.mana ? h.mana / h.mm : 1; if (h.inBase && (hpf < .92 || mf < .8)) { this.go(h, hx, 0); return; }
+    if (h.recall > 0 || h.tp) return; const mf = h.D.mana ? h.mana / h.mm : 1; if (h.inBase && (hpf < .92 || mf < .8)) { this.go(h, hx, 0); return; }
     const foes = this.heroes.filter(e => e.team !== team && !e.dead && e.vis[team] && dist(e, h) < 14), pals = this.heroes.filter(e => e.team === team && !e.dead && dist(e, h) < 12);
     let fp = 0, pp = 0; for (const e of foes) fp += this.power(e); for (const e of pals) pp += this.power(e); const own = this.towers.some(t => !t.dead && t.team === team && dist(t, h) < 10); if (own) pp += .7; const adv = fp ? pp / fp : 9;
     const near = foes.slice().sort((a, b) => dist(a, h) - dist(b, h))[0], nd = near ? dist(near, h) : 99, tw = this.underTower(h, h.x, h.z), tank = tw && this.ents.filter(c => c.kind === 'creep' && c.team === team && !c.dead && dist(c, tw) < tw.range).length;
@@ -503,9 +524,10 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     // the Lampback
     const G = this.goal[team]; if (T > G.t) this.plan(team); if (G.boss && this.boss && !this.boss.dead && hpf > .5) { const b = this.boss, help = this.heroes.filter(e => e.team === team && !e.dead && dist(e, b) < 13).length; if (dist(h, b) > h.range + 5) { this.go(h, b.x - dir * (h.range > 5 ? 6 : 4), b.z + (h.slot - 1) * 3); return; } if (help >= 2 || b.hp < b.mhp * .4 || h.lvl > 8) { this.useKit(h, b, 'farm', adv); h.cmd = { t: 'attack', on: b }; return; } }
     // lane work
+    if (!foes.length && this.botTp(h, hpf)) return;
     if (!foes.length && !h.inBase) { // wards: break theirs, place ours
       const bad = this.wards.find(w => w.team !== team && w.vis[team] && dist(w, h) < 7); if (bad && !this.underTower(h, bad.x, bad.z)) { this.go(h, bad.x, bad.z); return; }
-      if (h.wards > 0 && T > 25) { const s = LOOKOUTS.find(s => hyp(s[0] - h.x, s[1] - h.z) < WARD.reach + 3 && s[0] * dir > -30 && !this.wards.some(w => w.team === team && hyp(w.x - s[0], w.z - s[1]) < 9)); if (s) this.ward(h, s[0], s[1]); }
+      if (h.wards > 0 && T > 25) { const s = LOOKOUTS.find(s => hyp(s[0] - h.x, s[1] - h.z) < WARD.reach + 3 && s[0] * dir > -39 && !this.wards.some(w => w.team === team && hyp(w.x - s[0], w.z - s[1]) < 9)); if (s) this.ward(h, s[0], s[1]); }
     }
     const lane = h.goLane !== undefined ? h.goLane : h.lane, mine = this.ents.filter(c => c.kind === 'creep' && c.team === team && !c.dead && c.lane === lane), fr = mine.reduce((m, c) => Math.max(m, c.x * dir), -99), tws = this.towers.filter(t => t.team === team && !t.dead && (t.kind === 'core' || t.lane === lane)), hold = Math.max(...tws.map(t => t.x * dir));
     const prey = this.ents.filter(c => !c.dead && c.kind === 'creep' && c.team !== team && c.vis[team] && dist(c, h) < h.range + 6 && !this.underTower(h, c.x, c.z, -h.range + .5));
@@ -516,18 +538,18 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
     if (prey.length) { h.cmd = { t: 'attack', on: prey.sort((a, b) => a.hp - b.hp)[0] }; return; }
     let gx = Math.max(fr > -90 ? fr - (h.range > 5 ? 3.5 : 1.2) : hold - 1, Math.min(hold - 1, fr > -90 ? 99 : hold)); if (fr < hold - 8) gx = hold - 1; let wx = gx * dir, wz = laneZ(lane, wx); if (this.underTower(h, wx, wz, .6) && mine.filter(c => c.x * dir > gx - 3).length < 3) { wx -= dir * 7; wz = laneZ(lane, wx); }
     if (!foes.length && hpf > .55 && h.lvl > 1 && T > (h.noWild || 0)) { // farm the forest between waves
-      const roam = h.slot === 2 && fr < 90 && T < 420, R = roam ? 26 : 13; let c = null, cd = R; for (const k of this.camps) { if (!this.campUp(k, team) || k.x * dir > 6 || (k.type === 'stumpjaw' && h.lvl < 4) || (k.type === 'mosshorn' && h.lvl < 2)) continue; const d = hyp(k.x - h.x, k.z - h.z); if (d < cd) { cd = d; c = k; } }
+      const roam = h.slot === 2 && fr < 90 && T < 420, R = roam ? 32 : 16; let c = null, cd = R; for (const k of this.camps) { if (!this.campUp(k, team) || k.x * dir > 8 || (k.type === 'stumpjaw' && h.lvl < 4) || (k.type === 'mosshorn' && h.lvl < 2)) continue; const d = hyp(k.x - h.x, k.z - h.z); if (d < cd) { cd = d; c = k; } }
       if (c && (fr < hold || roam || c.list.some(e => e.aggro === h))) { const e = c.list.filter(e => !e.dead && e.vis[team]).sort((a, b) => a.hp - b.hp)[0]; if (e && dist(e, h) < 9) { this.useKit(h, e, 'farm', adv); if (h.dash) return; h.cmd = { t: 'attack', on: e }; } else this.go(h, c.x, c.z); return; }
     }
-    if (Math.abs(h.z - wz) > 22 && Math.abs(h.x) < HALF && Math.sign(h.z) !== Math.sign(wz) && h.x * dir > -30 && !h.inBase) { wx = -dir * 36; wz = 0; } // cross over behind our own line
+    if (Math.abs(h.z - wz) > 28 && Math.abs(h.x) < HALF && Math.sign(h.z) !== Math.sign(wz) && h.x * dir > -39 && !h.inBase) { wx = -dir * 47; wz = 0; } // cross over behind our own line
     this.go(h, wx + (h.slot - 1) * .8, wz + (h.slot - 1) * 1.3);
   }
   plan(team) { // shared team decisions, a few seconds apart
     const G = this.goal[team], T = this.t, dir = team ? -1 : 1; G.t = T + 6 + this.rnd() * 3; const td = this.tideNext(), up = this.heroes.filter(h => h.team === team && !h.dead).length, foe = this.heroes.filter(h => h.team !== team && !h.dead).length;
     G.boss = td.low && td.t > 14 && T > 100 && up >= 2 && up >= foe && this.rnd() < .7;
-    const press = [0, 1].map(l => this.ents.reduce((m, c) => c.kind === 'creep' && c.team !== team && c.lane === l && !c.dead && c.vis[team] ? Math.max(m, -c.x * dir) : m, -60)); const bots = this.heroes.filter(h => h.team === team && h.bot && h !== this.captain), hum = this.captain && this.captain.team === team ? this.captain : null;
+    const press = [0, 1].map(l => this.ents.reduce((m, c) => c.kind === 'creep' && c.team !== team && c.lane === l && !c.dead && c.vis[team] ? Math.max(m, -c.x * dir) : m, -80)); const bots = this.heroes.filter(h => h.team === team && h.bot && h !== this.captain), hum = this.captain && this.captain.team === team ? this.captain : null;
     if (T > (G.pick || 0)) { G.pick = T + 38; const hp = l => { const t = this.towers.filter(t => t.team !== team && t.lane === l && !t.dead).sort((a, b) => a.tier - b.tier)[0]; return t ? t.hp / t.mhp + t.tier * -.6 : -1; }; G.push = hp(0) + this.rnd() * .5 < hp(1) + this.rnd() * .5 ? 0 : 1; }
-    let danger = press[0] > press[1] ? 0 : 1; const hot = press[danger] > 34; if (hum && !hum.dead && !hum.inBase && Math.abs(hum.z) > 18) G.hl = hum.z > 0 ? 1 : 0; const hl = G.hl === undefined ? 0 : G.hl; // the causeway the player is working
+    let danger = press[0] > press[1] ? 0 : 1; const hot = press[danger] > 44; if (hum && !hum.dead && !hum.inBase && Math.abs(hum.z) > 23) G.hl = hum.z > 0 ? 1 : 0; const hl = G.hl === undefined ? 0 : G.hl; // the causeway the player is working
     if (hum && hum.bot) hum.goLane = T > 330 ? G.push : 0; // only in balance tests
     bots.forEach((h, i) => { if (T > 330) h.goLane = hot && i === 0 ? danger : hum ? hl : G.push; // late on, friends go where you go
  else h.goLane = hum ? (i === 0 ? 1 - hl : danger) : (h.slot < 2 ? h.slot : danger); });
@@ -550,11 +572,11 @@ const q = edge(e.x, e.z); if (q > .975) { e.x *= .975 / q; e.z *= .975 / q; }
   }
 }
 /* ---- the fixed map: collision lookup and path finding ---- */
-const FIXED = [...ROCKS, ...HOUSES, ...TREES].map(r => ({ x: r[0], z: r[1], r: r[2], tree: r[3] !== undefined }));
+const FIXED = [...ROCKS, ...HOUSES, ...TREES].map(r => ({ x: r[0], z: r[1], r: r[2], tree: r[3] !== undefined })).concat(RUINS.map(r => ({ x: r[0], z: r[1], r: r[2], wall: true })));
 const near = (() => { const m = new Map(), key = (a, b) => a * 1000 + b, none = []; for (const o of FIXED) { const R = o.r + 4.5; for (let a = Math.floor((o.x - R) / 4); a <= Math.floor((o.x + R) / 4); a++) for (let b = Math.floor((o.z - R) / 4); b <= Math.floor((o.z + R) / 4); b++) { const k = key(a, b); if (!m.has(k)) m.set(k, []); m.get(k).push(o); } } return (x, z) => m.get(key(Math.floor(x / 4), Math.floor(z / 4))) || none; })();
 const Nav = (() => { // one-metre grid, A* with straightening
   const X0 = -Math.ceil(MAP.hx), Z0 = -Math.ceil(MAP.hz), W = -X0 * 2 + 1, H = -Z0 * 2 + 1, no = new Uint8Array(W * H), wd = new Uint8Array(W * H), wet = new Uint8Array(W * H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i + X0, z = j + Z0, l = near(x, z); no[j * W + i] = edge(x, z) > .965 || l.some(o => hyp(o.x - x, o.z - z) < o.r + .92) ? 1 : 0; wd[j * W + i] = l.some(o => o.tree && hyp(o.x - x, o.z - z) < o.r + .2) ? 1 : 0; wet[j * W + i] = (x / MAP.basinX) ** 2 + (z / MAP.basinZ) ** 2 < 1 ? 1 : 0; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = i + X0, z = j + Z0, l = near(x, z); no[j * W + i] = edge(x, z) > .965 || l.some(o => hyp(o.x - x, o.z - z) < o.r + .92) ? 1 : 0; wd[j * W + i] = l.some(o => (o.tree || o.wall) && hyp(o.x - x, o.z - z) < o.r + .2) ? 1 : 0; wet[j * W + i] = (x / MAP.basinX) ** 2 + (z / MAP.basinZ) ** 2 < 1 ? 1 : 0; }
   const at = (g, x, z) => { const i = Math.round(x) - X0, j = Math.round(z) - Z0; return i < 0 || j < 0 || i >= W || j >= H ? 1 : g[j * W + i]; };
   const line = (g, x, z, a, b, st) => { const d = hyp(a - x, b - z), n = Math.ceil(d / st); for (let i = 1; i <= n; i++) if (at(g, x + (a - x) * i / n, z + (b - z) * i / n)) return true; return false; };
   const free = (x, z) => { if (!at(no, x, z)) return [x, z]; for (let r = 1; r < 14; r++) { let b = null, bd = 99; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(c)) !== r || at(no, x + a, z + c)) continue; const d = hyp(a, c); if (d < bd) { bd = d; b = [Math.round(x + a), Math.round(z + c)]; } } if (b) return b; } return [x, z]; };
@@ -569,4 +591,4 @@ const Nav = (() => { // one-metre grid, A* with straightening
   return { clear: (x, z, a, b) => !line(no, x, z, a, b, .7), wood: (x, z, a, b) => line(wd, x, z, a, b, .8), free, path, blocked: (x, z) => !!at(no, x, z) };
 })();
 function turn(a, b, m) { let d = (b - a + Math.PI * 3) % (Math.PI * 2) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + clamp(d, -m, m); }
-if (typeof module !== 'undefined') module.exports = { Game, DT, Nav, WARD, SIGHT };
+if (typeof module !== 'undefined') module.exports = { Game, DT, Nav, WARD, SIGHT, TP };
