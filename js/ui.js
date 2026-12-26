@@ -251,6 +251,7 @@
   function tips(dt) { if (hintT > 0) { if ((hintT -= dt) <= 0) { $('hint').hidden = true; hintT = -1.5; } return; } if (hintT < 0) { hintT = Math.min(0, hintT + dt); return; } const t = TIPS.find(t => !seen[t[0]] && t[1]()); if (t) { seen[t[0]] = 1; store.set('seen', seen); $('hint').textContent = t[2](); $('hint').hidden = false; hintT = HINT_FOR; } }
 
   /* ---- loop ---- */
+  let idle = 0;
   function loop(now) {
     requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) { View.drawStage(dt, box); return; }
     if (planT > 0) { planT -= dt; if (planT <= 0) go(); else for (const e of card.querySelectorAll('.planT')) { set(e, '' + Math.ceil(planT)); e.classList.toggle('soon', planT < 10); } }
@@ -259,7 +260,7 @@
       if (stall > 25) aloneNow('Lost your friend. A bot took over.'); else if (net.desync) aloneNow('The two games fell out of step. Playing on alone.'); }
     if (!paused) { if (!net || G.over) { acc += dt * (G.over ? .5 : 1); while (acc >= DT) { G.tick(); acc -= DT; } events(); } keysMove(); aiming(); if (endT > 0 && (endT -= dt) <= 0) endSheet(); if (!G.demo) tips(dt); heat = Math.max(0, heat - dt * .12); }
     if (G.demo) demoHud();
-    View.frame(paused && (!net || G.over) ? 0 : dt, paused && (!net || G.over) ? 1 : Math.min(1, acc / DT)); hud(); Sound.music(paused ? 0 : heat); if (sayT > 0) { if ((sayT -= dt) <= .4) $('say').classList.remove('on'); } else if (sayQ.length) { $('say').textContent = sayQ.shift(); $('say').classList.add('on'); sayT = 2.6; }
+    const still = paused && (!net || G.over); if (!still || View.stale || (idle += dt) >= .1) { idle = 0; View.frame(still ? 0 : dt, still ? 1 : Math.min(1, acc / DT)); } /* a frozen match is redrawn ten times a second, to spare the battery */ hud(); Sound.music(paused ? 0 : heat); if (sayT > 0) { if ((sayT -= dt) <= .4) $('say').classList.remove('on'); } else if (sayQ.length) { $('say').textContent = sayQ.shift(); $('say').classList.add('on'); sayT = 2.6; }
   }
 
   /* ---- commands ---- */
