@@ -66,7 +66,7 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,t
 
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,#0000 52%,#0508078c 100%)}.at-pick #vig{display:none}
 .links{display:flex;justify-content:center;gap:28px}h3{margin:0;font:400 24px/1.1 var(--s)}small{font-size:14px;font-weight:500;color:#aba48f}.now{color:var(--sun)}
-#hud #me .face{pointer-events:auto;cursor:pointer;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}#hud #me .face img{pointer-events:none}.mouse #hud #me{pointer-events:auto}
+
 #tip{position:absolute;right:16px;bottom:226px;width:min(340px,calc(calc(100*var(--vw,1vw)) - 32px));background:#121615f2;color:var(--cream);border-radius:8px;padding:11px 14px;font-weight:500;font-size:15px;line-height:1.35;z-index:3}.mouse #tip{right:auto;left:50%;transform:translateX(-50%);bottom:112px}
 @media(max-height:480px) and (orientation:landscape){.touch #tip{right:270px;bottom:92px}.links{gap:20px}#feed{top:112px}}
 .ghead{display:flex;gap:14px;align-items:center}.ghead img{width:76px;height:76px;border-radius:8px}.gab{display:grid;grid-template-columns:44px 1fr;gap:12px;font-weight:500}.gab i{width:44px;height:44px;padding:9px;border-radius:50%;background:var(--teal);color:#fff}.gab .ult{background:var(--brick)}.gab .pas{background:#4a3b1a}.tip{background:var(--sand);border-radius:6px;padding:10px 14px;font-weight:500}.note{font-size:14px;font-weight:500;color:#aba48f}
