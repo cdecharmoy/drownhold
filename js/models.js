@@ -285,7 +285,7 @@ const STONE = 0x5b5d57, STONE2 = 0x75766c, CLAY = 0x5e3022, CLAY2 = 0x7a4430, WO
 function towerModel(team, tier) {
   const p = team ? [C(1.3, 1.7, .8, 10, 0x35201a, 0, .4), C(.66, 1.2, 4.6, 12, CLAY, 0, 3), ...[1.5, 2.6, 3.7].map((y, i) => M(C(1.08 - i * .16, 1.11 - i * .16, .14, 12, IRON, 0, y))), C(1, .7, .6, 10, 0x35201a, 0, 5.5), ...ringOf(6, a => M(C(0, .12, .7, 5, IRON, Math.sin(a) * .9, 6, Math.cos(a) * .9))), lit(C(.66, .66, .12, 10, 0xff7a1c, 0, 5.8)), lit(sz(S(.4, 0xffc45a, 0, 6.15, 0), .9, 1.5, .9)), B(.95, 1.05, .35, 0x24130d, 0, 1.15, 1.18), lit(X(.55, .62, .36, 0xff7a1c, 0, 1.1, 1.2)), ...[-.18, 0, .18].map(x => M(C(.03, .03, .7, 5, DARK, x, 1.1, 1.4)))]
     : [C(1.3, 1.7, .8, 10, 0x3c4444, 0, .4), C(.86, 1.12, 3.5, 12, STONE, 0, 2.4), M(C(.98, 1, .14, 12, IRON, 0, 1.7)), M(C(.93, .95, .14, 12, IRON, 0, 3.1)), C(1.18, 1, 1.3, 14, WOOD, 0, 4.6), M(C(1.2, 1.2, .1, 14, IRON, 0, 4.25)), M(C(1.22, 1.22, .1, 14, IRON, 0, 5)), C(.12, 1.36, .75, 10, 0x54645f, 0, 5.62), lit(S(.44, 0xfff6d8, 0, 6.3, 0)), M(T(.4, .035, IRON, 0, 6.3, 0)), M(T(.4, .035, IRON, 0, 6.3, 0, 0, Math.PI / 2)), M(T(.55, .09, BRASS, 0, 2.55, 1.08)), M(X(1, .08, .08, BRASS, 0, 2.55, 1.08)), M(X(.08, 1, .08, BRASS, 0, 2.55, 1.08)), lit(X(.4, .5, .1, 0xfff0c0, 0, 1.0, 1.42)), L([.9, .6, .7], [1, 4, .6], .1, .1, 0x2f4748, 7)];
-  const g = meld(p, heroMat[team]); g.scale.setScalar(tier ? 1.15 : 1); return g;
+  const g = meld(p, heroMat[team]); g.scale.setScalar([1, 1.12, 1.25][tier]); return g;
 }
 function coreModel(team) {
   const g = new THREE.Group(), mt = heroMat[team]; if (team) { // bottle kiln

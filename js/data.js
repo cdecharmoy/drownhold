@@ -1,36 +1,55 @@
 /* Drownhold: heroes, items and map constants. Tune numbers here. */
-const MAP = { hx: 71, hz: 43, base: 57, fountain: 64.5, basinX: 17, basinZ: 9.5, laneH: 33 };
+const MAP = { hx: 92, hz: 56, base: 74, fountain: 84, basinX: 21, basinZ: 12, laneH: 43 };
 const laneZ = (lane, x) => (lane ? 1 : -1) * MAP.laneH * (1 - Math.pow(Math.min(1, Math.abs(x) / MAP.base), 3.4));
+// three towers on each causeway, outer to inner: distance from the middle, health, attack
+const TOWER_X = [17, 38, 59], TOWER_HP = [2600, 3100, 3900], TOWER_AD = [100, 118, 140];
 const TEAM_NAMES = ['The Sluice', 'The Drowned'];
 // Tide: water sits high, then drains so the middle opens up.
 const TIDE = { high: 70, low: 50, turn: 6 };
 
 const mirror4 = (x, z, r) => [[x, z, r], [-x, z, r], [x, -z, r], [-x, -z, r]];
-const ROCKS = [...mirror4(20.8, 6.2, 1.6), ...mirror4(8.5, 12.6, 1.4), ...mirror4(5, 40, 1.6), ...mirror4(49, 28, 2)];
-const HOUSES = [...mirror4(61, 15.5, 2.1), ...mirror4(56, 20.5, 1.9)];
-const REEDS = [[0, 16.5, 2.9], [0, -16.5, 2.9], [0, 39.4, 2.6], [0, -39.4, 2.6], ...mirror4(25.5, 22.6, 2.3), ...mirror4(34.5, 5, 2.2), ...mirror4(31, 37.4, 2.2)];
+const ROCKS = [...mirror4(27, 8, 1.7), ...mirror4(11, 17, 1.5), ...mirror4(7, 53, 1.6), ...mirror4(65, 35, 2.2)];
+const HOUSES = [...mirror4(79, 20, 2.1), ...mirror4(73, 27, 1.9)];
+// tall reeds hide whoever stands in them
+const REEDS = [[0, 20, 3.2], [0, -20, 3.2], [0, 51, 2.8], [0, -51, 2.8], ...mirror4(33, 25, 2.8), ...mirror4(45, 6, 2.6), ...mirror4(12, 36.5, 2.4), ...mirror4(31, 48.5, 2.4), ...mirror4(56, 34, 2.5)];
 // neutral camps: x, z, who lives there
-const CAMPS = [...mirror4(13.5, 23.6, 0).map(c => [c[0], c[1], 'crab', 3]), ...mirror4(22, 12.6, 0).map(c => [c[0], c[1], 'mosshorn', 2]), ...mirror4(41.5, 10.4, 0).map(c => [c[0], c[1], 'stumpjaw', 1])];
+const CAMPS = [...mirror4(17.5, 28, 0).map(c => [c[0], c[1], 'crab', 3]), ...mirror4(29, 16, 0).map(c => [c[0], c[1], 'mosshorn', 2]), ...mirror4(54, 13, 0).map(c => [c[0], c[1], 'stumpjaw', 1]), ...mirror4(47, 45, 0).map(c => [c[0], c[1], 'crab', 3])];
 const WILD = { // health, attack, attack speed, reach, gold, xp, armour, size, speed
   crab: [270, 17, .85, 1.6, 24, 32, 8, .7, 5.2], mosshorn: [500, 32, .75, 1.9, 46, 58, 18, .95, 5], stumpjaw: [1150, 66, .6, 2.6, 115, 135, 26, 1.4, 4.6],
 };
 // forest trails, one quarter of the map, mirrored
 const quarter = [
-  [[52, 0], [40, 0], [28, 0], [15, 0]], [[34, 0], [33.5, 8], [30, 16], [28.5, 23], [28, 32]], [[0, 9], [0, 33]],
-  [[0, 18.5], [10, 18], [20, 18.5], [30, 16], [38, 14.5], [46, 9], [50, 5]], [[13.5, 23.6], [12, 18]], [[13.5, 23.6], [15, 31]], [[22, 12.6], [21, 18.5]], [[22, 12.6], [17, 7]], [[41.5, 10.4], [40, 14]], [[41.5, 10.4], [41, 0]],
+  [[68, 0], [52, 0], [36, 0], [21, 0]], // the middle road
+  [[44, 0], [43.5, 11], [39, 21], [37, 30], [36.5, 41]], // cross path up to the causeway
+  [[0, 12], [0, 43]],
+  [[0, 24], [12, 22], [24, 23], [39, 21], [50, 20], [61, 12], [66, 5]], // the long way through the woods
+  [[0, 33], [10, 31], [22, 33], [30, 31.5], [37, 30]], // a hidden path alongside the causeway
+  [[22, 33], [22.5, 43]], [[50, 20], [55, 27]], // where it breaks out
+  [[0, 51], [13, 50], [27, 52], [40, 48], [47, 45], [50, 34]], // round the back of the causeway
+  [[17.5, 28], [17, 22.5]], [[17.5, 28], [19, 32]], [[29, 16], [29, 22.5]], [[29, 16], [23, 9]], [[54, 13], [52, 19]], [[54, 13], [53, 0]],
 ];
-const LOOKOUTS = [[0, 13], [0, -13], [0, 21], [0, -21], ...mirror4(17, 17, 0), ...mirror4(30, 14, 0), [20, 3], [-20, 3]]; // where bots like to leave a ward
+const LOOKOUTS = [[0, 17], [0, -17], [0, 27], [0, -27], ...mirror4(22, 22, 0), ...mirror4(39, 17, 0), [26, 4], [-26, 4]]; // where bots like to leave a ward
 const TRAILS = quarter.flatMap(p => [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => p.map(q => [q[0] * a, q[1] * b])));
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const edge = (x, z) => Math.pow(Math.pow(Math.abs(x / MAP.hx), 4) + Math.pow(Math.abs(z / MAP.hz), 4), .25);
+// broken walls of the old city: they stop feet and eyes, so there is always a corner to wait behind
+const RUINS = (() => {
+  const runs = [[8, 27, 13.5, 27], [31.5, 18, 31.5, 21], [14, 39, 19, 37.5], [26, 37, 29.5, 38.5], [45, 25, 49, 28], [57, 4.5, 61, 7.5], [33, 6, 37, 9], [19, 47, 24, 47], [8, 8, 12, 11], [62, 19, 66, 16], [42, 33, 43, 37]], out = [];
+  for (const [x1, z1, x2, z2] of runs) { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, z2 - z1) / 1.3));
+    for (let i = 0; i <= n; i++) { const x = x1 + (x2 - x1) * i / n, z = z1 + (z2 - z1) * i / n;
+      let lane = 99; for (let q = -6; q <= 6; q++) lane = Math.min(lane, Math.hypot(q, z - laneZ(1, x + q)));
+      if (lane < 5.6 || TRAILS.some(p => p.some((a, k) => k && segD(x, z, p[k - 1], a) < 2.4)) || CAMPS.some(c => Math.hypot(x - c[0], z - c[1]) < 4.6) || REEDS.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + .8)) continue;
+      for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) out.push([x * a, z * b, .85]);
+    } } return out;
+})();
 const TREES = (() => { // forest fills whatever the roads, camps and yards leave free
   let sd = 4177; const rn = () => (sd = sd * 16807 % 2147483647) / 2147483647, out = [];
-  for (let gx = 1.3; gx < 62; gx += 2.55) for (let gz = 1.3; gz < 42; gz += 2.45) {
+  for (let gx = 1.3; gx < 82; gx += 2.55) for (let gz = 1.3; gz < 55; gz += 2.45) {
     const x = gx + (rn() - .5) * .9 + (Math.round(gz / 2.45) % 2 ? 1.1 : 0), z = gz + (rn() - .5) * .8, r = 1.02 + rn() * .26, big = rn();
-    if (edge(x, z) > .93 || (x / MAP.basinX) ** 2 + (z / MAP.basinZ) ** 2 < 1.62 || Math.hypot((x - 58) / 1.02, z / 1.1) < 14.4) continue;
+    if (edge(x, z) > .93 || (x / MAP.basinX) ** 2 + (z / MAP.basinZ) ** 2 < 1.55 || Math.hypot((x - 76) / 1.02, z / 1.1) < 15.5) continue;
     let lane = 99; for (let q = -6; q <= 6; q++) lane = Math.min(lane, Math.hypot(q, z - laneZ(1, x + q))); if (lane < 5.9) continue;
     if (TRAILS.some(p => p.some((a, i) => i && segD(x, z, p[i - 1], a) < 2.5 + r * .5)) || CAMPS.some(c => Math.hypot(x - c[0], z - c[1]) < 3.9 + r)) continue;
-    if (REEDS.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + r) || ROCKS.concat(HOUSES).some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + r)) continue;
+    if (REEDS.some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + r) || ROCKS.concat(HOUSES, RUINS).some(c => Math.hypot(x - c[0], z - c[1]) < c[2] + r)) continue;
     for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) out.push([x * a, z * b, r, big]);
   } return out;
 })();
@@ -395,4 +414,4 @@ const PLANS = (() => {
   }
   return HEROPLANS;
 })();
-if (typeof module !== 'undefined') module.exports = { STANCE, PLANS, PLAN_KINDS, PLAN_NAMES, MAP, laneZ, TEAM_NAMES, TIDE, ROCKS, HOUSES, REEDS, CAMPS, WILD, LOOKOUTS, TRAILS, TREES, segD, edge, SPIKES, HEROES, HERO_IDS, ITEMS };
+if (typeof module !== 'undefined') module.exports = { RUINS, TOWER_X, TOWER_HP, TOWER_AD, STANCE, PLANS, PLAN_KINDS, PLAN_NAMES, MAP, laneZ, TEAM_NAMES, TIDE, ROCKS, HOUSES, REEDS, CAMPS, WILD, LOOKOUTS, TRAILS, TREES, segD, edge, SPIKES, HEROES, HERO_IDS, ITEMS };

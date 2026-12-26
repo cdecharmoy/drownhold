@@ -4,9 +4,9 @@ const NET_DELAY = 6; // ticks between pressing a button and it taking effect
 /* Every change a player can make to the game goes through here, so it happens identically on both devices. */
 function applyInput(G, slot, k, v) {
   const h = G.heroes[slot]; if (!h) return; const ent = id => G.ents.find(e => e.id === id) || null;
-  if (k === 'cmd') { if (h.dead) return; const c = { ...v[0] }; if (c.t === 'attack') { c.on = ent(c.on); if (!c.on) return; } if (h.recall > 0 && c.t !== 'stop') h.recall = 0; h.cmd = c; }
-  else if (k === 'recall') { if (h.dead || G.over) return; if (h.recall > 0) h.recall = 0; else { h.cmd = { t: 'stop' }; h.wind = 0; h.recall = 4; } }
-  else if (k === 'hold') { h.hold = v[0]; if (v[0]) h.recall = 0; }
+  if (k === 'cmd') { if (h.dead) return; const c = { ...v[0] }; if (c.t === 'attack') { c.on = ent(c.on); if (!c.on) return; } if (c.t !== 'stop') { h.recall = 0; h.tp = null; } h.cmd = c; }
+  else if (k === 'recall') { if (h.dead || G.over) return; if (h.recall > 0) h.recall = 0; else { h.cmd = { t: 'stop' }; h.wind = 0; h.tp = null; h.recall = 4; } }
+  else if (k === 'hold') { h.hold = v[0]; if (v[0]) { h.recall = 0; h.tp = null; } }
   else if (k === 'focus') h.focus = v[0] === null ? null : ent(v[0]);
   else if (k === 'unfocus') { h.focus = null; if (h.cmd.t === 'attack' && h.cmd.on.kind === 'hero') h.cmd = { t: 'stop' }; }
   else if (k === 'rebuild') h.queue = G.buildFor(h);
@@ -14,7 +14,7 @@ function applyInput(G, slot, k, v) {
   else if (k === 'first') h.order = [v[0], ...h.order.filter(q => q !== v[0])];
   else if (k === 'auto') { h.auto = v[0]; if (h.auto && G.started !== false) G.levelBot(h); }
   else if (k === 'ready') { h.isReady = true; if (G.humans.every(i => G.heroes[i].isReady)) { G.started = true; for (const i of G.humans) if (G.heroes[i].auto) G.levelBot(G.heroes[i]); } }
-  else if (['cast', 'level', 'ward', 'order', 'unorder', 'sell', 'setPlan'].includes(k)) G[k](h, ...v.map(x => x === null ? undefined : x));
+  else if (['teleport', 'cast', 'level', 'ward', 'order', 'unorder', 'sell', 'setPlan'].includes(k)) G[k](h, ...v.map(x => x === null ? undefined : x));
 }
 
 /* Safari and Chrome round sin, cos and friends differently in the last digit, which would slowly pull the two games apart.
