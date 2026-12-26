@@ -42,7 +42,7 @@ const HEROES = {
     tip: 'Stride past the enemy, turn, then Breach the Dam to carry them back toward your friends.',
     name: 'Thane Morvath', title: 'the Abyssal Warden', role: 'Frontline', hard: 1, mana: [240, 20, 4, .3],
     blurb: 'An ancient titan of the deep in a drowned pressure suit. Nothing remains inside but the guarding.',
-    hp: 720, hpL: 109, ad: 64, adL: 5.4, as: .84, range: 2.4, ms: 6.3, armor: 26, armorL: 3.4, regen: 5, scale: 1.22,
+    hp: 720, hpL: 109, ad: 64, adL: 5.4, as: .84, range: 2.4, ms: 5.9, armor: 26, armorL: 3.4, regen: 5, scale: 1.22,
     ab: [
       { n: 'Slurry Slam', d: L => `Slam a cone of wet silt for ${[80, 130, 180][L]} damage. The puddle slows by 35%.`, type: 'dir', range: 6.5, w: 70, shape: 'cone', mp: [50, 55, 60], cd: [8, 7, 6], ai: { k: 'near', r: 5.6, clear: 1 },
         cast(s, h, L, a) { s.cone(h, a, 6.5, 70, e => s.dmg(h, e, [80, 130, 180][L] + .5 * h.ap + .4 * h.ad, 'abl')); s.fx('cone', { x: h.x, z: h.z, dx: a.dx, dz: a.dz, r: 6.5, c: 0x7a6a4a });
@@ -57,7 +57,7 @@ const HEROES = {
     tip: 'Stay at the far end of your reach, where Long Sight and Plumb Shot hit hardest. Keep Backsight for when someone jumps on you.',
     name: 'Vaelis Vance', title: 'the Star-Sight', role: 'Marksman', hard: 2, mana: [240, 20, 4, .3],
     blurb: 'Charted every star above Drownhold. Deadliest at the far end of her range.',
-    hp: 500, hpL: 64, ad: 48, adL: 4, as: .77, range: 8.4, ms: 6.3, armor: 16, armorL: 2.4, regen: 3, scale: 1,
+    hp: 500, hpL: 64, ad: 48, adL: 4, as: .77, range: 8.4, ms: 6.6, armor: 16, armorL: 2.4, regen: 3, scale: 1,
     ab: [
       { n: 'Plumb Shot', d: L => `A dead-straight shot for ${[70, 115, 160][L]} damage, up to 60% more at full distance.`, type: 'dir', range: 18, w: 1.4, mp: [50, 55, 60], cd: [7, 6, 5], ai: { k: 'line', range: 15, speed: 36 },
         cast(s, h, L, a) { s.proj({ src: h, x: h.x, z: h.z, dx: a.dx, dz: a.dz, speed: 36, range: 18, r: .8, kind: 'plumb', pierce: 'creeps', hit: (e, p) => s.dmg(h, e, ([70, 115, 160][L] + .75 * h.ad + .4 * h.ap) * (1 + .6 * p.gone / 18), 'abl') }); } },
@@ -73,7 +73,7 @@ const HEROES = {
     tip: 'Throw Heron Dart so it passes through friends on the way back. Root chasers with the edge of Cattail Ring.',
     name: 'Sylvara Mire', title: 'the Fen-Mother', role: 'Support', hard: 1, mana: [300, 25, 5, .35],
     blurb: 'Speaks with the old marsh spirits. Heals friends, tangles everyone else in the reeds.',
-    hp: 510, hpL: 66, ad: 41, adL: 3, as: .76, range: 7.8, ms: 6.3, armor: 18, armorL: 2.6, regen: 5, scale: 1, ap: 10, apL: 5,
+    hp: 510, hpL: 66, ad: 41, adL: 3, as: .76, range: 7.8, ms: 6.35, armor: 18, armorL: 2.6, regen: 5, scale: 1, ap: 10, apL: 5,
     ab: [
       { n: 'Heron Dart', d: L => `A heron flies out and back: ${[45, 75, 105][L]} damage to enemies each way, ${[40, 65, 90][L]} healing to friends.`, type: 'dir', range: 11, w: 2, mp: [50, 55, 60], cd: [7, 6.2, 5.4], ai: { k: 'line', range: 10, speed: 18, clear: 1 },
         cast(s, h, L, a) { s.proj({ src: h, x: h.x, z: h.z, dx: a.dx, dz: a.dz, speed: 18, range: 11, r: 1.1, pierce: 1, back: 1, kind: 'heron', hit: e => s.dmg(h, e, [45, 75, 105][L] + .35 * h.ap, 'abl'), ally: e => s.heal(h, e, [40, 65, 90][L] + .3 * h.ap) }); } },
@@ -88,7 +88,7 @@ const HEROES = {
     tip: 'Lob slag at their feet, then use Bellows: the slag explodes. Try to land your fourth ability as Firebrick Rain.',
     name: 'Ignis Cindermaw', title: 'the Living Forge', role: 'Mage', hard: 2, mana: [300, 25, 5, .35],
     blurb: 'More furnace than man. Leaves slag on the ground, then blows it up with the bellows.',
-    hp: 545, hpL: 74, ad: 49, adL: 3.6, as: .74, range: 7.4, ms: 6.1, armor: 17, armorL: 2.5, regen: 3, scale: 1.06, ap: 10, apL: 6,
+    hp: 545, hpL: 74, ad: 49, adL: 3.6, as: .74, range: 7.4, ms: 6.3, armor: 17, armorL: 2.5, regen: 3, scale: 1.06, ap: 10, apL: 6,
     passive: { stoke: 1, n: 'Stoked', d: 'Every ability feeds the furnace. The fourth in a row burns white-hot for 30% more damage.' },
     ab: [
       { n: 'Slag Lob', d: L => `Lob molten slag for ${[70, 112, 154][L]} damage. It keeps burning on the ground for 5s.`, type: 'point', range: 11, r: 2.8, mp: [45, 50, 55], cd: [6, 5.4, 4.8], ai: { k: 'aoe', range: 11, delay: .55, clear: 1 },
@@ -107,7 +107,7 @@ const HEROES = {
     tip: 'Open with Mistveil for the bonus hit, Skim through, then Sever once they are under half health.',
     name: 'Soren Mistblade', title: 'the Wake-Reaver', role: 'Assassin', hard: 3, mana: [240, 20, 4, .3],
     blurb: 'Half dissolved into river mist. In, out, and gone before anyone counts to three.',
-    hp: 670, hpL: 94, ad: 64, adL: 6, as: .94, range: 2.3, ms: 6.8, armor: 22, armorL: 2.8, regen: 4, scale: .96,
+    hp: 670, hpL: 94, ad: 64, adL: 6, as: .94, range: 2.3, ms: 7.1, armor: 22, armorL: 2.8, regen: 4, scale: .96,
     ab: [
       { n: 'Skim', d: L => `Slice through in a line for ${[65, 105, 145][L]} damage. Defeating a hero resets it.`, type: 'dir', range: 7.5, w: 2, mp: [55, 60, 65], cd: [9, 8, 7], ai: { k: 'dash', range: 7.5 },
         cast(s, h, L, a) { s.dash(h, a.dx, a.dz, 7.5, 32, { r: 1.6, trail: 1, hit: e => s.dmg(h, e, [65, 105, 145][L] + .7 * h.bad + .3 * h.ap, 'abl') }); } },
@@ -121,7 +121,7 @@ const HEROES = {
     tip: 'Take the hits first: five plates of stone make you very hard to shift. Drop the girder behind a fleeing enemy to cut them off.',
     name: 'Bramwell Ironarch', title: 'the Keystone', role: 'Builder', hard: 2, mana: [300, 25, 5, .35],
     blurb: 'Wears the wreck of his own bridge as armour, and means to hold the wall with what is left.',
-    hp: 650, hpL: 94, ad: 57, adL: 4.8, as: .82, range: 6.8, ms: 6.35, armor: 22, armorL: 2.8, regen: 4, scale: 1.05, ap: 8, apL: 5,
+    hp: 650, hpL: 94, ad: 57, adL: 4.8, as: .82, range: 6.8, ms: 6.2, armor: 22, armorL: 2.8, regen: 4, scale: 1.05, ap: 8, apL: 5,
     ab: [
       { n: 'Rivet Burst', d: L => `Fire a fan of five rivets, ${[44, 70, 96][L]} damage each. Extra hits on one target do half.`, type: 'dir', range: 9, w: 40, shape: 'cone', mp: [45, 50, 55], cd: [6.5, 5.8, 5], ai: { k: 'line', range: 7.5, speed: 26, clear: 1 },
         cast(s, h, L, a) { const seen = {}, b = Math.atan2(a.dz, a.dx); for (let i = -2; i <= 2; i++) { const q = b + i * .14; s.proj({ src: h, x: h.x, z: h.z, dx: Math.cos(q), dz: Math.sin(q), speed: 26, range: 9, r: .55, kind: 'rivet', hit: e => { const n = seen[e.id] = (seen[e.id] || 0) + 1; s.dmg(h, e, ([44, 70, 96][L] + .3 * h.ap + .2 * h.ad) * (n > 1 ? .5 : 1), 'abl'); } }); } } },
@@ -137,7 +137,7 @@ const HEROES = {
     tip: 'Walk into the middle so Mourning Air drags at them, ring Storm Bell, then Hush whoever tries to answer.',
     name: 'Malakor Toll', title: 'the Dirge-Bearer', role: 'Controller', hard: 2, mana: [300, 25, 5, .35],
     blurb: 'Bent beneath a cracked bronze bell. When it tolls, people stop what they were doing.',
-    hp: 715, hpL: 105, ad: 58, adL: 4, as: .77, range: 6.2, ms: 6.45, armor: 25, armorL: 3.3, regen: 5, scale: 1.1, ap: 8, apL: 5,
+    hp: 715, hpL: 105, ad: 58, adL: 4, as: .77, range: 6.2, ms: 6.1, armor: 25, armorL: 3.3, regen: 5, scale: 1.1, ap: 8, apL: 5,
     ab: [
       { n: 'Double Toll', d: L => `Two rings of sound, a second apart. Each deals ${[68, 105, 142][L]} damage and slows by 25%.`, type: 'self', r: 5.5, mp: [50, 55, 60], cd: [8, 7.2, 6.4], ai: { k: 'near', r: 5, clear: 1 },
         cast(s, h, L) { for (const t of [0, 1]) s.after(t + .05, () => { if (h.dead) return; s.fx('ring', { x: h.x, z: h.z, r: 5.5, c: 0xf0c24a }); s.area(h.team, h.x, h.z, 5.5, e => { s.dmg(h, e, [68, 105, 142][L] + .4 * h.ap, 'abl'); s.buff(e, 'slow', .25, 1.5); }); }); } },
@@ -151,7 +151,7 @@ const HEROES = {
     tip: 'Land three coats of salt quickly: spray, pillar, spray. White Desert adds coats on its own.',
     name: 'Vespera Brinecrown', title: 'the Salt-Queen', role: 'Battlemage', hard: 2, mana: [300, 25, 5, .35],
     blurb: 'Half woman, half living salt. Three coats and you crack.',
-    hp: 760, hpL: 112, ad: 62, adL: 4.8, as: .86, range: 6.6, ms: 6.4, armor: 23, armorL: 3.1, regen: 4, scale: 1.02, ap: 10, apL: 5.5,
+    hp: 760, hpL: 112, ad: 62, adL: 4.8, as: .86, range: 6.6, ms: 6.3, armor: 23, armorL: 3.1, regen: 4, scale: 1.02, ap: 10, apL: 5.5,
     ab: [
       { n: 'Brine Spray', d: L => `A cone of brine for ${[72, 112, 152][L]} damage that leaves a coat of salt. The third coat cracks for ${[60, 95, 130][L]} more.`, type: 'dir', range: 7, w: 60, shape: 'cone', mp: [40, 45, 50], cd: [4, 3.5, 3], ai: { k: 'near', r: 6.2, clear: 1 },
         cast(s, h, L, a) { s.fx('cone', { x: h.x, z: h.z, dx: a.dx, dz: a.dz, r: 7, c: 0xf4f6f2 }); s.cone(h, a, 7, 60, e => { s.dmg(h, e, [72, 112, 152][L] + .4 * h.ap, 'abl'); s.salt(h, e, [60, 95, 130][L] + .4 * h.ap); }); } },
@@ -165,7 +165,7 @@ const HEROES = {
     tip: 'Hit with the very end of Drive Home for the stun. Leap in only after Full Pressure is running.',
     name: 'Kragor Hammerfist', title: 'the Dread-Engine', role: 'Bruiser', hard: 1, mana: [240, 20, 4, .3],
     blurb: 'The sea took his arms. The steam pistons that replaced them never stop swinging.',
-    hp: 710, hpL: 102, ad: 64, adL: 5.3, as: .84, range: 2.5, ms: 6.35, armor: 24, armorL: 3.1, regen: 5, scale: 1.16,
+    hp: 710, hpL: 102, ad: 64, adL: 5.3, as: .84, range: 2.5, ms: 6.1, armor: 24, armorL: 3.1, regen: 5, scale: 1.16,
     ab: [
       { n: 'Drive Home', d: L => `Ram a steam fist forward for ${[95, 150, 205][L]} damage. Anyone right at the end of the punch is stunned for 1s.`, type: 'dir', range: 5.5, w: 2.4, mp: [50, 55, 60], cd: [8, 7.2, 6.4], ai: { k: 'line', range: 5.2, speed: 60, clear: 1 },
         cast(s, h, L, a) { s.fx('punch', { x: h.x, z: h.z, dx: a.dx, dz: a.dz, r: 5.5 }); s.area(h.team, h.x + a.dx * 2.8, h.z + a.dz * 2.8, 3.6, e => { const u = (e.x - h.x) * a.dx + (e.z - h.z) * a.dz, v = Math.abs(-(e.x - h.x) * a.dz + (e.z - h.z) * a.dx); if (u < -.5 || u > 5.5 + e.r || v > 1.2 + e.r) return; s.dmg(h, e, [95, 150, 205][L] + .6 * h.bad, 'abl'); if (u > 3.6) s.buff(e, 'stun', 1, 1); }); } },
@@ -179,7 +179,7 @@ const HEROES = {
     tip: 'Put a Tripwick on the path you expect them to take, then drop Sky Flare on whoever it roots.',
     name: 'Lyra Dawnflare', title: 'the Beacon', role: 'Artillery', hard: 3, mana: [300, 25, 5, .35],
     blurb: 'Carries a caged sun from the great lighthouse, and can point it at you.',
-    hp: 570, hpL: 79, ad: 54, adL: 4.4, as: .82, range: 8.6, ms: 6.25, armor: 15, armorL: 2.3, regen: 3, scale: .92, ap: 10, apL: 6,
+    hp: 570, hpL: 79, ad: 54, adL: 4.4, as: .82, range: 8.6, ms: 6.4, armor: 15, armorL: 2.3, regen: 3, scale: .92, ap: 10, apL: 6,
     ab: [
       { n: 'Sky Flare', d: L => `Fire a flare high and far. It lands after 0.8s for ${[90, 145, 200][L]} damage.`, type: 'point', range: 15, r: 2.5, mp: [45, 50, 55], cd: [6.5, 5.8, 5.1], ai: { k: 'aoe', range: 14, delay: .8, clear: 1 },
         cast(s, h, L, a) { s.fx('flare', { x0: h.x, z0: h.z, x: a.x, z: a.z, t: .8, r: 2.5 }); s.after(.8, () => { s.fx('boom', { x: a.x, z: a.z, r: 2.5, c: 0xffd84a }); s.area(h.team, a.x, a.z, 2.5, e => { s.dmg(h, e, [90, 145, 200][L] + .75 * h.ap, 'abl'); s.buff(e, 'reveal', 1, 2); }); }); } },
@@ -193,7 +193,7 @@ const HEROES = {
     tip: 'Keep his mana high, because it is also his damage. Trap someone in Rib Cage, then Draw Marrow and spend the next 30 seconds casting everything.',
     name: 'Vaelen Marrowrend', title: 'the Flesh-Sculptor', role: 'Mage', hard: 3, mana: [300, 25, 7, .5],
     blurb: 'Gaunt, patient and always hungry. Draws the marrow out of his enemies and burns it as mana.',
-    hp: 615, hpL: 86, ad: 51, adL: 4, as: .76, range: 6.4, ms: 6.2, armor: 19, armorL: 2.6, regen: 3, scale: 1.08, ap: 10, apL: 6,
+    hp: 615, hpL: 86, ad: 51, adL: 4, as: .76, range: 6.4, ms: 6.25, armor: 19, armorL: 2.6, regen: 3, scale: 1.08, ap: 10, apL: 6,
     passive: { hunger: 1, n: 'Hollow Hunger', d: 'Only for Vaelen: the more mana he holds, the harder his abilities hit, up to 20% more when full. Each attack that lands gives him back 8 mana.' },
     ab: [
       { n: 'Bone Auger', d: L => `Fire a spinning bone drill through everyone in a line for ${[76, 122, 168][L]} damage.`, type: 'dir', range: 11, w: 1.8, mp: [40, 45, 50], cd: [5, 4.5, 4], ai: { k: 'line', range: 9.5, speed: 24, clear: 1 },
@@ -209,7 +209,7 @@ const HEROES = {
     tip: 'Set Votives where the fight will be, then throw Tapers: every candle in reach throws one too. Keep setting new ones: a fourth puts out the oldest, and it bursts.',
     name: 'Seraphina Waxveil', title: 'the Pale Mourner', role: 'Mage', hard: 2, mana: [300, 25, 5, .35],
     blurb: 'Mourns every soul she burns, and burns them anyway. Her candles fight beside her.',
-    order: [3, 1, 0, 2], hp: 650, hpL: 95, ad: 51, adL: 4, as: .76, range: 7.6, ms: 6.15, armor: 19, armorL: 2.6, regen: 3, scale: 1.05, ap: 10, apL: 6,
+    order: [3, 1, 0, 2], hp: 650, hpL: 95, ad: 51, adL: 4, as: .76, range: 7.6, ms: 6.2, armor: 19, armorL: 2.6, regen: 3, scale: 1.05, ap: 10, apL: 6,
     ab: [
       { n: 'Taper', d: L => `Throw a burning taper for ${[82, 126, 170][L]} damage. Each Votive within reach of that spot throws one too, for 35% of the damage.`, type: 'point', range: 10.5, r: 2.3, mp: [45, 50, 55], cd: [5.5, 5, 4.5], ai: { k: 'aoe', range: 10.5, delay: .5, clear: 1 },
         cast(s, h, L, a) { const v = [82, 126, 170][L] + .55 * h.ap, one = (o, t, k) => { s.fx('taper', { x0: o.x, z0: o.z, x: a.x, z: a.z, t, r: 2.3 }); s.after(t, () => { s.fx('boom', { x: a.x, z: a.z, r: 2.3, c: 0xb878ff }); s.area(h.team, a.x, a.z, 2.3, e => s.dmg(h, e, v * k, 'abl')); }); };
@@ -239,7 +239,7 @@ const HEROES = {
     tip: 'Keep moving to build charge, and let it go on a hero, not a creep. Slip arrives fully charged, so attack straight after it.',
     name: 'Kaelen Volt', title: 'the Storm-Hewer', role: 'Skirmisher', hard: 2, mana: [240, 20, 4, .3],
     blurb: 'Raised every eel in the tank on his back by hand. They are never calm.',
-    hp: 640, hpL: 88, ad: 57, adL: 4.8, as: .86, range: 2.6, ms: 6.6, armor: 22, armorL: 2.9, regen: 4, scale: 1,
+    hp: 640, hpL: 88, ad: 57, adL: 4.8, as: .86, range: 2.6, ms: 6.85, armor: 22, armorL: 2.9, regen: 4, scale: 1,
     passive: { static: 1, n: 'Live Wire', d: 'Moving builds charge. At full charge, the next attack leaps between up to three enemies for extra damage that grows with level.' },
     ab: [
       { n: 'Eel Whip', d: L => `Lash an eel through everyone in a line for ${[70, 112, 154][L]} damage. Each hero hit adds a quarter of a full charge.`, type: 'dir', range: 7, w: 2, mp: [50, 55, 60], cd: [7, 6.3, 5.6], ai: { k: 'line', range: 6.6, speed: 40, clear: 1 },
@@ -254,7 +254,7 @@ const HEROES = {
     tip: 'Stand in front. Drop Gate stops enemy shots as well as enemies, and High Water hits harder the more your friends are being hurt.',
     name: 'Helga Ironwall', title: 'the Bulwark', role: 'Guardian', hard: 1, mana: [240, 20, 4, .3],
     blurb: 'Carries a sluice gate on her arm. What it holds back comes out all at once.',
-    hp: 745, hpL: 114, ad: 66, adL: 5.5, as: .83, range: 2.4, ms: 6.25, armor: 27, armorL: 3.5, regen: 5, scale: 1.15,
+    hp: 745, hpL: 114, ad: 66, adL: 5.5, as: .83, range: 2.4, ms: 5.7, armor: 27, armorL: 3.5, regen: 5, scale: 1.15,
     ab: [
       { n: 'Held Water', p: 'held', d: L => `Helga and friends close to her take ${[10, 14, 18][L]}% less damage, and her attacks splash for ${[18, 30, 42][L]}.`, type: 'passive', cd: [0, 0, 0], ai: {} },
       { n: 'Drop Gate', d: L => `Drop a gate across the way for ${[3, 3.5, 4][L]}s. Enemies and their shots cannot pass, but friends can. It lands for ${[50, 80, 110][L]} damage. Tower shots still get through.`, type: 'point', range: 6, r: 3.4, shape: 'bar', half: 3.4, mp: [70, 75, 80], cd: [16, 15, 14], ai: { k: 'summon', range: 6 },
@@ -268,7 +268,7 @@ const HEROES = {
     tip: 'Every hit slides a coin onto a hero. Build up coins with quick attacks, then make your Final Demand.',
     name: 'Aurelius Bloodtithe', title: 'the Iron Arbiter', role: 'Marksman', hard: 2, mana: [240, 20, 4, .3],
     blurb: 'Every crossing has a fare. Shoots coins, keeps count, and always collects.',
-    hp: 520, hpL: 67, ad: 50, adL: 4.2, as: .82, range: 7.9, ms: 6.3, armor: 17, armorL: 2.4, regen: 3, scale: 1.02,
+    hp: 520, hpL: 67, ad: 50, adL: 4.2, as: .82, range: 7.9, ms: 6.55, armor: 17, armorL: 2.4, regen: 3, scale: 1.02,
     passive: { toll: 1, n: 'Everybody Pays', d: 'Each hit on an enemy hero slides a coin onto them, up to 8, and pays Aurelius 3 gold. Coins fall off after 8s without a new one.' },
     ab: [
       { n: 'Loose Change', d: L => `Flick a heavy coin for ${[65, 104, 143][L]} damage. It bounces to two more enemies, doing 25% less each time.`, type: 'dir', range: 11, w: 1.3, mp: [45, 50, 55], cd: [6.5, 5.8, 5.1], ai: { k: 'line', range: 10, speed: 28, clear: 1 },
@@ -283,7 +283,7 @@ const HEROES = {
     tip: 'Throw your sword into a crowd, then plant the other and run rings around them. The glowing path is where the swords come up.',
     name: 'Jewel Blade', title: 'the Twin Edge', role: 'Assassin', hard: 2, mana: [240, 20, 4, .3],
     blurb: 'Elf-born, trained in shadow, sworn to two swords. Cuts deep, heals on every cut, and never runs in a straight line by accident.',
-    hp: 600, hpL: 85, ad: 58, adL: 4.9, as: .9, range: 2.4, ms: 6.5, armor: 23, armorL: 3, regen: 5, scale: 1.05,
+    hp: 600, hpL: 85, ad: 58, adL: 4.9, as: .9, range: 2.4, ms: 6.95, armor: 23, armorL: 3, regen: 5, scale: 1.05,
     ab: [
       { n: 'Blade Cyclone', d: L => `Throw a sword that whirls round an enemy hero for ${[.5, 1, 1.5][L]}s, leaping to other heroes close by. Then they bleed for ${[.5, 1, 1.5][L]}s.`, type: 'unit', range: 9, mp: [55, 65, 75], cd: [10, 9, 8], ai: { k: 'exec', range: 9, at: 1.01 },
         cast(s, h, L, a) { const seen = new Set(), e = a.unit; s.proj({ src: h, x: h.x, z: h.z, homing: e, speed: 30, kind: 'jblade', hit: () => s.cyclone(h, e, L, seen) }); } },
@@ -296,7 +296,7 @@ const HEROES = {
     tip: 'Keep enemy heroes at a distance and Still Air makes every arrow hit harder. When one rushes you, blow them back with Winter\'s Breath.',
     name: 'Eira Hollowfrost', title: 'the Winter Warden', role: 'Marksman', hard: 1, mana: [240, 20, 4, .3],
     blurb: 'Walked the frozen reservoir alone for nine winters. Her arrows carry the cold with them.',
-    hp: 505, hpL: 66, ad: 50, adL: 4.1, as: .8, range: 8, ms: 6.3, armor: 16, armorL: 2.4, regen: 3, scale: 1,
+    hp: 505, hpL: 66, ad: 50, adL: 4.1, as: .8, range: 8, ms: 6.65, armor: 16, armorL: 2.4, regen: 3, scale: 1,
     ab: [
       { n: 'Rimefletch', d: L => `For 5s her arrows are frozen: each deals ${[14, 24, 34][L]} extra damage and slows by ${[20, 28, 36][L]}%.`, type: 'self', r: 3, mp: [40, 45, 50], cd: [11, 10, 9], ai: { k: 'steroid' },
         cast(s, h, L) { s.buff(h, 'rime', L + 1, 5); s.fx('ring', { x: h.x, z: h.z, r: 2.2, c: 0x9fe6ff }); } },
@@ -311,7 +311,7 @@ const HEROES = {
     tip: 'Every ability shakes the ground around you, so get close first. Raise a Faultline behind a hero to cut off the way home, then call Worldsplitter in the thick of it.',
     name: 'Torvald Faultborn', title: 'the Quarry King', role: 'Guardian', hard: 2, mana: [240, 20, 4, .3],
     blurb: 'The curse turned his quarry to water and him to stone. Where he stamps, the ground remembers it was a mountain.',
-    hp: 725, hpL: 108, ad: 62, adL: 5.2, as: .8, range: 2.5, ms: 6.2, armor: 26, armorL: 3.4, regen: 5, scale: 1.2,
+    hp: 725, hpL: 108, ad: 62, adL: 5.2, as: .8, range: 2.5, ms: 5.75, armor: 26, armorL: 3.4, regen: 5, scale: 1.2,
     ab: [
       { n: 'Faultline', d: L => `Split the ground in a straight line for ${[60, 100, 140][L]} damage and a ${[.8, 1, 1.2][L]}s stun. A ridge of rock stays for ${[3, 3.5, 4][L]}s that enemies cannot cross.`, type: 'dir', range: 10, w: 1.6, mp: [65, 70, 75], cd: [15, 14, 13], ai: { k: 'line', range: 8.5, speed: 60, clear: 1 },
         cast(s, h, L, a) { const t = [3, 3.5, 4][L]; s.fx('fault', { x: h.x, z: h.z, dx: a.dx, dz: a.dz, r: 10, life: t }); s.area(h.team, h.x + a.dx * 5, h.z + a.dz * 5, 6, e => { const u = (e.x - h.x) * a.dx + (e.z - h.z) * a.dz, v = Math.abs((e.z - h.z) * a.dx - (e.x - h.x) * a.dz); if (u < 0 || u > 10 + e.r || v > .8 + e.r) return; s.dmg(h, e, [60, 100, 140][L] + .4 * h.ap + .3 * h.bad, 'abl'); s.buff(e, 'stun', 1, [.8, 1, 1.2][L]); }); for (let u = 1.6; u <= 10; u += 1) s.walls.push({ x: h.x + a.dx * u, z: h.z + a.dz * u, r: .55, team: h.team, t }); } },
@@ -325,7 +325,7 @@ const HEROES = {
     tip: 'Line enemies up for Run-on Line, strike out the caster who matters, and write Final Entry just before your friends pile in.',
     name: 'Morwen Blackledger', title: 'the Drowned Registrar', role: 'Mage', hard: 2, mana: [300, 30, 5, .4],
     blurb: 'Kept the register of the drowned until the dead began to answer. Now whatever she writes comes true.',
-    hp: 610, hpL: 86, ad: 50, adL: 3.8, as: .76, range: 7.6, ms: 6.2, armor: 19, armorL: 2.6, regen: 3, scale: 1, ap: 10, apL: 6,
+    hp: 610, hpL: 86, ad: 50, adL: 3.8, as: .76, range: 7.6, ms: 6.3, armor: 19, armorL: 2.6, regen: 3, scale: 1, ap: 10, apL: 6,
     ab: [
       { n: 'Run-on Line', d: L => `A long stroke of ink for ${[95, 150, 205][L]} damage that slows by 35%. Each enemy it passes through makes it hit the next one 25% harder.`, type: 'dir', range: 11, w: 1.6, mp: [55, 65, 75], cd: [8, 7, 6], ai: { k: 'line', range: 9.5, speed: 26 },
         cast(s, h, L, a) { let n = 0; s.proj({ src: h, x: h.x, z: h.z, dx: a.dx, dz: a.dz, speed: 26, range: 11, r: .8, kind: 'inkline', pierce: 1, hit: e => { s.dmg(h, e, ([95, 150, 205][L] + .55 * h.ap) * (1 + .25 * n++), 'abl'); s.buff(e, 'slow', .35, 1.5); s.fx('boom', { x: e.x, z: e.z, r: 1.2, c: 0x8a4ae0 }); } }); } },
