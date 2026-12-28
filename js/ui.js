@@ -60,6 +60,7 @@
     if (link) { G.captain = m.captain === null ? null : G.heroes[m.captain]; net = Lockstep(G, at, m.humans.map(h => h.at), d => link.send(d), { delay: m.humans.length > 2 ? 8 : NET_DELAY, host: m.host }); }
     const p = G.player; hero = p.hero; want = 'stop'; stall = 0; told = false; opened = false;
     for (const h of G.heroes) Models.need(h.hero); // the planning minute covers the download
+    Kit.start({ mode: link ? 'friends' : 'solo', people: m.humans.length, diff: m.diff, hero: p.hero });
     Turn.set(true);
     View.start(G); View.resize(); screen(null); $('hud').hidden = false; $('feed').innerHTML = ''; $('board').hidden = true; paused = false; acc = 0; endT = 0; sayQ = []; heat = 0; buildHud(); $('hint').hidden = true; hintT = 0; const old = store.get('plan-' + hero, null); if (net) act('auto', auto); else p.auto = auto; if (old && PLANS[hero][old.k]) { act('setPlan', old.k); if (Array.isArray(old.o) && [0, 1, 2].every(i => old.o.includes(i)) && old.o.length === 3) for (const a of [...old.o].reverse()) act('first', a); } planT = 0; closeSheet(); paused = true; versus(() => { planT = PLAN_TIME; planSheet(); if (net) setTimeout(() => { if (G && planT > 0) planSheet(); }, 350); });
   }
@@ -140,7 +141,7 @@
   function hangUp() { if (link) link.close(); link = null; net = null; guests.clear(); crew = []; joined = ready = chosen = seated = playing = false; lobby(); }
   function aloneNow(why) { // the connection is gone: bots take the other heroes and you play on
     if (G && net && !G.over) { for (const i of G.humans) { const h = G.heroes[i]; if (h !== G.player) { h.bot = true; h.thinkT = 0; h.hold = false; } } G.captain = G.player; if (!G.started) { G.started = true; if (G.player.auto) G.levelBot(G.player); } }
-    if (G) say(why);
+    if (G) { say(why); Kit.note(why); }
     hangUp();
   }
   function lose(id, why) { // host: a guest has gone; everyone swaps them for a bot on the same tick
@@ -240,7 +241,7 @@
     const slide = $('planSlide'); slide.oninput = () => { $('planName').textContent = PLAN_NAMES[PLAN_KINDS[+slide.value]]; }; // the rest redraws on release
     slide.onchange = () => { act('setPlan', PLAN_KINDS[+slide.value]); later(() => { store.set('plan-' + p.hero, { k: p.plan, o: p.order }); planSheet(); }); };
   }
-  function toPick(keep) { if (keep !== true) hangUp(); $('hud').classList.remove('demo'); $('demo').hidden = true; net = null; planT = 0; G = null; endVs(); closeSheet(); $('board').hidden = true; $('hud').hidden = true; screen('pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
+  function toPick(keep) { Kit.leave('menu'); if (keep !== true) hangUp(); $('hud').classList.remove('demo'); $('demo').hidden = true; net = null; planT = 0; G = null; endVs(); closeSheet(); $('board').hidden = true; $('hud').hidden = true; screen('pick'); Turn.set(false); View.resize(); lobby(); pick(hero); stageBox(); }
 
   /* ---- match hud ---- */
   let abEl = [];
@@ -300,7 +301,7 @@
         case 'kill': { feed(`${nm(v.by)} took down ${nm(v.id)}`); if (v.by === p.id) { Sound.play('kill'); say(v.first ? 'First takedown' : v.streak > 2 ? `${v.streak} in a row` : 'Takedown'); } else if (v.id === p.id) { Sound.play('death'); act('hold', false); } break; }
         case 'say': { const mine = v.team === p.team; if (v.k === 'tower') { Sound.play('tower'); say(mine ? 'Enemy tower down' : 'We lost a tower'); } else if (v.k === 'low') { Sound.play('horn'); say('Low tide. The Lampback is ashore.'); } else if (v.k === 'high') { Sound.play('horn'); say('The tide is back in'); } else if (v.k === 'boss') say(mine ? 'The Lampback fell. Your side hits harder.' : `${SIDES[v.team].name} took the Lampback`); break; }
         case 'ward': if (v.id === p.id) Sound.play('buy'); break; case 'unward': if (v.id === p.id) { Sound.play('gold'); feed('You broke an enemy ward'); } else if (v.by === p.id) feed('Your ward was broken'); break;
-        case 'over': endT = 2.6; Sound.play('tower'); setTimeout(() => Sound.play(v.win === p.team ? 'win' : 'lose'), 900); break;
+        case 'over': Kit.end({ win: v.win === p.team ? 1 : 0, k: p.k, d: p.d, lvl: p.lvl }); endT = 2.6; Sound.play('tower'); setTimeout(() => Sound.play(v.win === p.team ? 'win' : 'lose'), 900); break;
       }
     } G.events.length = 0;
   }
@@ -322,7 +323,7 @@
   /* ---- loop ---- */
   let idle = 0;
   function loop(now) {
-    requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) { View.drawStage(dt, box); return; }
+    requestAnimationFrame(loop); const gap = (now - last) / 1000 || 0, dt = Math.min(.1, gap); last = now; if (G && planT <= 0 && !paused && !G.over) Kit.frame(gap); if (!G) { View.drawStage(dt, box); return; }
     if (planT > 0) { planT -= dt; if (planT <= 0) go(); else for (const e of card.querySelectorAll('.planT')) { set(e, '' + Math.ceil(planT)); e.classList.toggle('soon', planT < 10); } }
     if (net && !G.over) { // online the match never pauses
       acc = Math.min(.2, acc + dt * (G.over ? .5 : 1)); let ran = 0; while (acc >= DT && net.step()) { acc -= DT; ran++; } events(); if (G.started && !opened) { opened = true; say(SIDES[side].start); } stall = ran || acc < DT ? 0 : stall + dt; if (stall > 1.5 && !told) { told = true; say('Waiting for a friend'); } else if (!stall) told = false;
@@ -403,6 +404,7 @@
   const held = new Set(), ARROW = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }; let arrows = false;
   function keysMove() { let x = 0, z = 0; for (const k of held) if (ARROW[k]) { x += ARROW[k][0]; z += ARROW[k][1]; } if (x || z) { const d = hyp(x, z); cmd({ t: 'dir', dx: x / d, dz: z / d }); arrows = true; } else if (arrows) { arrows = false; if (walking()) cmd({ t: 'stop' }); } }
   addEventListener('keydown', e => {
+    if (e.target.tagName === 'TEXTAREA') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (!G || vsNow) return; if (k === 'tab' && $('sheet').hidden) { e.preventDefault(); board(); return; } if (k === 'escape') { e.preventDefault(); if (!$('board').hidden) board(false); else if (!$('sheet').hidden) { if (!G.over) closeSheet(); } else menuSheet(); return; } if (k === 'p') { $('sheet').hidden ? shopSheet() : !G.over && closeSheet(); return; } if (paused) return;
     if (k === ' ' || ARROW[k]) e.preventDefault(); if (e.repeat) return; held.add(k); const i = 'qwer'.indexOf(k); if (i >= 0) { mode('mouse'); if (!auto && e.shiftKey) { act('level', i); return; } hoverKey = i; } else if (k === ' ') act('hold', true); else if (k === 'f') { const w = View.groundAt(mouse.x, mouse.y); placeWard(w.x, w.z); } else if (k === 'b') recall(); else if (k === 't') tpOpen(); else if (k === 's') cmd({ t: 'stop' }); else if (k === 'g') guideSheet(G.player.hero);
   });
@@ -433,7 +435,17 @@
   }
   function endSheet() {
     const p = G.player, win = G.over.win === p.team, rec = store.get('rec', { w: 0, l: 0 }); rec[win ? 'w' : 'l']++; store.set('rec', rec);
-    const Z = SIDES[p.team]; sheet(`<h2>${win ? Z.win : Z.lose}</h2><p class="epi">${Z.epi[win ? 0 : 1]}</p><p>${win ? 'You won for' : 'You lost for'} the ${Z.short} in ${mmss(G.over.t)}. Your record is ${rec.w} won, ${rec.l} lost.</p><table><thead><tr><th>Hero</th><th>Level</th><th>K / D / A</th><th>Last hits</th><th>Damage</th></tr></thead><tbody>${G.heroes.map(h => `<tr class="t${h.team}${h === p ? ' you' : ''}"><td><img src="${View.faces[h.hero]}" alt="">${h === p ? 'You' : esc(G.friends?.get(h.id) || h.D.name)}</td><td>${h.lvl}</td><td>${h.k} / ${h.d} / ${h.a}</td><td>${h.cs}</td><td>${Math.round(h.dealt / 100) / 10}k</td></tr>`).join('')}</tbody></table><div class="list">${link ? '<button class="main" data-a="next">Next match: choose heroes</button><button data-a="pick">Stop playing together</button>' : '<button class="main" data-a="again">Play again</button><button data-a="pick">Change hero or side</button>'}</div>`, false, d => { closeSheet(); if (d.a === 'again') begin(); else toPick(d.a === 'next'); });
+    const Z = SIDES[p.team]; sheet(`<h2>${win ? Z.win : Z.lose}</h2><p class="epi">${Z.epi[win ? 0 : 1]}</p><p>${win ? 'You won for' : 'You lost for'} the ${Z.short} in ${mmss(G.over.t)}. Your record is ${rec.w} won, ${rec.l} lost.</p>${Kit.on() ? rateHtml : ''}<table><thead><tr><th>Hero</th><th>Level</th><th>K / D / A</th><th>Last hits</th><th>Damage</th></tr></thead><tbody>${G.heroes.map(h => `<tr class="t${h.team}${h === p ? ' you' : ''}"><td><img src="${View.faces[h.hero]}" alt="">${h === p ? 'You' : esc(G.friends?.get(h.id) || h.D.name)}</td><td>${h.lvl}</td><td>${h.k} / ${h.d} / ${h.a}</td><td>${h.cs}</td><td>${Math.round(h.dealt / 100) / 10}k</td></tr>`).join('')}</tbody></table><div class="list">${link ? '<button class="main" data-a="next">Next match: choose heroes</button><button data-a="pick">Stop playing together</button>' : '<button class="main" data-a="again">Play again</button><button data-a="pick">Change hero or side</button>'}</div>`, false, d => { if (d.fun) rate(d.fun); else if (d.say) sayIt(); else { sayIt(); closeSheet(); if (d.a === 'again') begin(); else toPick(d.a === 'next'); } });
+    fun = 0;
+  }
+  /* ---- playtest question after each match; both parts are optional ---- */
+  let fun = 0;
+  const rateHtml = `<div class="rate"><b>Did you enjoy that match?</b><div>${['No', 'A bit', 'Loved it'].map((t, i) => `<button data-fun="${i + 1}" aria-pressed="false">${t}</button>`).join('')}</div><textarea id="fbText" rows="2" maxlength="500" placeholder="Anything confusing, broken or annoying?" aria-label="Your feedback"></textarea><button data-say="1">Send</button><small>Playtest: your answer and anonymous play counts are sent to the maker. Don’t include personal details.</small></div>`;
+  function rate(v) { fun = +v; for (const b of card.querySelectorAll('[data-fun]')) { b.classList.toggle('on', b.dataset.fun === v); b.setAttribute('aria-pressed', b.dataset.fun === v); } }
+  function sayIt() { // on Send, and again on leaving the sheet, so a tapped answer is never lost
+    const box = card.querySelector('.rate'); if (!box || box.dataset.sent) return;
+    const text = $('fbText').value.trim(); if (!fun && !text) return;
+    box.dataset.sent = 1; Kit.rate(fun, text); box.innerHTML = '<b>Thank you. Got it.</b>';
   }
 
   /* ---- boot ---- */
@@ -455,7 +467,7 @@
     $('board').addEventListener('click', e => { if (e.target.closest('button')) board(false); });
     $('roster').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (link) chosen = true; pick(b.dataset.h); } }); $('pAb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showAb(+b.dataset.i); }); $('diff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setDiff(+b.dataset.d); });
     $('nm').value = store.get('name', ''); $('nm').oninput = () => { store.set('name', $('nm').value.trim()); tell(); }; $('play').onclick = play; $('friendBtn').onclick = () => { screen('pick'); hostSheet(); }; $('goPick').onclick = () => { Sound.start(); screen('pick'); }; $('back').onclick = () => { if (link) hangUp(); screen('menu'); }; $('heroesBtn').onclick = () => guideSheet(hero); lobby(); $('storyBtn').onclick = storySheet; $('sides').onclick = e => { const b = e.target.closest('button'); if (b) chooseSide(innerWidth < 700 || innerHeight < 480 ? 1 - side : +b.dataset.s); }; $('inviteBtn').onclick = linkSheet; $('tryBtn').onclick = trySheet; $('howBtn').onclick = () => howSheet(); $('zoomBtn').onclick = stepZoom; $('menuBtn').onclick = () => G.demo ? demoMenu() : menuSheet(); $('demoBtn').onclick = () => demoSheet(hero); $('dReset').onclick = () => { G.demoReset(); meter = null; }; $('dUp').onclick = () => G.demoLevel(G.player.lvl + 1); $('dDown').onclick = () => G.demoLevel(Math.max(1, G.player.lvl - 1)); $('dExit').onclick = () => toPick(); $('dMode').onclick = () => startDemo(G.player.hero, G.demo === 'dummy' ? 'wave' : 'dummy', G.player.lvl); $('shopBtn').onclick = shopSheet; $('quick').onclick = shopSheet; $('guideBtn').onclick = () => guideSheet(hero); $('rec').onclick = recall; addEventListener('resize', () => { View.resize(); stageBox(); }); if (document.fonts) document.fonts.ready.then(stageBox);
-    setSide(side); pick(hero); setDiff(diff); screen(invite() ? 'pick' : 'menu'); clearInterval(tipT); $('load').remove(); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
+    setSide(side); pick(hero); setDiff(diff); screen(invite() ? 'pick' : 'menu'); clearInterval(tipT); $('load').remove(); Kit.open(); if (Kit.on()) document.querySelector('#menu .tag').insertAdjacentHTML('beforeend', '<small>Playtest: sends anonymous play data</small>'); requestAnimationFrame(loop); if (invite() && Link.available) joinMatch(); // open the link and you are straight in the friend's lobby
   }
   window.SF = { get game() { return G; }, View, begin, startDemo, step(n) { while (n-- && G) { G.tick(); events(); } } }; // handy in the console
   requestAnimationFrame(() => setTimeout(boot, 30));
